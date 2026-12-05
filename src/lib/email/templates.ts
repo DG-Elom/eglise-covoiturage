@@ -137,19 +137,94 @@ ${btn(`${d.appUrl}/admin/bugs`, "Voir les bugs")}`,
   return { subject, html };
 }
 
-export function emailTrajetAnnuleParConducteur(d: ReservationEmailData) {
+/** Échappe un texte saisi par un membre (motif libre) avant insertion HTML. */
+export function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function emailTrajetAnnuleParConducteur(
+  d: ReservationEmailData & { motif?: string | null },
+) {
   const subject = `Trajet annulé pour le ${d.date}`;
+  const rows: Array<[string, string]> = [
+    ["Programme", d.programmeLibelle],
+    ["Date", `${d.date} · ${d.heure}`],
+    ["Sens", SENS_LABEL[d.sens]],
+  ];
+  if (d.motif) rows.push(["Motif", escapeHtml(d.motif)]);
   const html = shell(
     "Le conducteur a annulé",
     `<p>Bonjour ${d.passagerPrenom},</p>
 <p><strong>${d.conducteurPrenom} ${d.conducteurNom}</strong> ne peut finalement pas conduire le ${d.date}.</p>
-${infoBox([
-  ["Programme", d.programmeLibelle],
-  ["Date", `${d.date} · ${d.heure}`],
-  ["Sens", SENS_LABEL[d.sens]],
-])}
+${infoBox(rows)}
 <p>Tu peux chercher un autre conducteur sur le même créneau.</p>
 ${btn(`${d.appUrl}/trajets/recherche`, "Chercher un autre trajet")}`,
+  );
+  return { subject, html };
+}
+
+type AnnulationPassagerEmailData = {
+  conducteurPrenom: string;
+  passagerPrenom: string;
+  passagerNom: string;
+  programmeLibelle: string;
+  date: string;
+  heure: string;
+  sens: "aller" | "retour";
+  motif?: string | null;
+  appUrl: string;
+};
+
+export function emailReservationAnnuleeParPassager(d: AnnulationPassagerEmailData) {
+  const subject = `${d.passagerPrenom} a annulé sa réservation du ${d.date}`;
+  const rows: Array<[string, string]> = [
+    ["Programme", d.programmeLibelle],
+    ["Date", `${d.date} · ${d.heure}`],
+    ["Sens", SENS_LABEL[d.sens]],
+  ];
+  if (d.motif) rows.push(["Motif", escapeHtml(d.motif)]);
+  const html = shell(
+    "Réservation annulée",
+    `<p>Bonjour ${d.conducteurPrenom},</p>
+<p><strong>${d.passagerPrenom} ${d.passagerNom}</strong> a annulé sa réservation. La place est de nouveau libre.</p>
+${infoBox(rows)}
+${btn(`${d.appUrl}/dashboard`, "Voir mes trajets")}`,
+  );
+  return { subject, html };
+}
+
+type HoraireModifieEmailData = {
+  passagerPrenom: string;
+  conducteurPrenom: string;
+  conducteurNom: string;
+  programmeLibelle: string;
+  date: string;
+  sens: "aller" | "retour";
+  ancienneHeure: string;
+  nouvelleHeure: string;
+  appUrl: string;
+};
+
+export function emailHoraireModifie(d: HoraireModifieEmailData) {
+  const subject = `Nouvel horaire de départ pour le ${d.date}`;
+  const html = shell(
+    "L'horaire du trajet a changé",
+    `<p>Bonjour ${d.passagerPrenom},</p>
+<p><strong>${d.conducteurPrenom} ${d.conducteurNom}</strong> a modifié l'heure de départ de ton trajet.</p>
+${infoBox([
+  ["Programme", d.programmeLibelle],
+  ["Date", d.date],
+  ["Sens", SENS_LABEL[d.sens]],
+  ["Ancien départ", d.ancienneHeure],
+  ["Nouveau départ", d.nouvelleHeure],
+])}
+<p>Si le nouvel horaire ne te convient pas, tu peux annuler ta réservation depuis ton tableau de bord.</p>
+${btn(`${d.appUrl}/dashboard`, "Voir ma réservation")}`,
   );
   return { subject, html };
 }

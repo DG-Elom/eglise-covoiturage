@@ -40,6 +40,12 @@ describe("humanizeApiError", () => {
     );
   });
 
+  it("traduit own_trip (code API et exception Postgres brute)", () => {
+    const attendu = "C'est ton trajet : tu ne peux pas y réserver de place.";
+    expect(humanizeApiError("own_trip")).toBe(attendu);
+    expect(humanizeApiError({ code: "P0001", message: "own_trip" })).toBe(attendu);
+  });
+
   it("garde un message francais court deja lisible", () => {
     expect(humanizeApiError("Tu dois être conducteur pour cela.")).toBe(
       "Tu dois être conducteur pour cela.",

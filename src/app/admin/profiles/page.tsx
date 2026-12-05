@@ -7,8 +7,10 @@ export default async function AdminProfilesPage() {
   const { data: profiles } = await supabase
     .from("profiles")
     .select(
-      "id, prenom, nom, telephone, role, photo_url, is_admin, suspended, suspended_reason, created_at",
+      "id, prenom, nom, telephone, role, photo_url, is_admin, suspended, suspended_reason, statut_compte, created_at",
     )
+    // Comptes en attente de validation en tête ('en_attente' < 'valide').
+    .order("statut_compte", { ascending: true })
     .order("created_at", { ascending: false });
 
   return (

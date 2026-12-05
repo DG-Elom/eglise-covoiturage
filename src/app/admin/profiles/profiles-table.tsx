@@ -12,7 +12,9 @@ import {
   ShieldOff,
   Ban,
   CheckCircle2,
+  Clock,
   Trash2,
+  UserCheck,
 } from "lucide-react";
 
 export type Profile = {
@@ -25,6 +27,7 @@ export type Profile = {
   is_admin: boolean;
   suspended: boolean;
   suspended_reason: string | null;
+  statut_compte: "en_attente" | "valide";
   created_at: string;
 };
 
@@ -136,6 +139,28 @@ function ProfileRow({ profile }: { profile: Profile }) {
     startTransition(() => router.refresh());
   }
 
+  async function validerCompte() {
+    const ok = await confirmToast(
+      `Valider le compte de ${profile.prenom} ${profile.nom} ? Il/elle aura accès aux trajets et aux réservations.`,
+      { confirmLabel: "Valider" },
+    );
+    if (!ok) return;
+
+    setLoadingAction("valider");
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("profiles")
+      .update({ statut_compte: "valide" } as never)
+      .eq("id", profile.id);
+    setLoadingAction(null);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Compte validé");
+    startTransition(() => router.refresh());
+  }
+
   async function deleteProfile() {
     const ok = await confirmToast(
       `Supprimer le profil de ${profile.prenom} ${profile.nom} ? Cette action est irréversible.`,
@@ -197,6 +222,12 @@ function ProfileRow({ profile }: { profile: Profile }) {
         )}
       </td>
       <td className="hidden px-3 py-3 md:table-cell">
+        {profile.statut_compte === "en_attente" && (
+          <span className="mr-1 inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+            <Clock className="size-3" />
+            En attente
+          </span>
+        )}
         {profile.suspended && (
           <span
             className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-medium text-red-800 dark:bg-red-950/40 dark:text-red-300"
@@ -212,6 +243,18 @@ function ProfileRow({ profile }: { profile: Profile }) {
       </td>
       <td className="py-3 pl-3 pr-4">
         <div className="flex items-center justify-end gap-1">
+          {profile.statut_compte === "en_attente" && (
+            <button
+              type="button"
+              onClick={validerCompte}
+              disabled={busy}
+              title="Valider le compte"
+              className="inline-flex h-7 items-center gap-1 rounded-md bg-emerald-600 px-2 text-xs font-medium text-white transition hover:bg-emerald-700 disabled:opacity-40 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+            >
+              <UserCheck className="size-3.5" />
+              Valider
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleSuspend}

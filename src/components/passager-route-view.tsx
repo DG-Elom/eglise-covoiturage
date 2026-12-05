@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { chargerIdentites } from "@/lib/profils-publics";
 import {
   OptimizedRouteCard,
   type Passenger,
@@ -41,28 +42,25 @@ export function PassagerRouteView({
       const supabase = createClient();
       const { data } = await supabase
         .from("reservations")
-        .select(
-          `id, pickup_adresse,
-           passager:profiles!reservations_passager_id_fkey (
-             id, prenom, nom, photo_url
-           )`,
-        )
+        .select("id, pickup_adresse, passager_id")
         .eq("trajet_instance_id", trajetInstanceId)
         .eq("statut", "accepted");
 
+      type RowBrute = { id: string; pickup_adresse: string; passager_id: string };
+      const brutes = (data ?? []) as unknown as RowBrute[];
+      // Co-passagers : identité publique seulement (prénom, initiale, photo).
+      const identites = await chargerIdentites(
+        supabase,
+        brutes.map((r) => r.passager_id),
+      );
+
       if (cancelled) return;
 
-      type Row = {
-        id: string;
-        pickup_adresse: string;
-        passager: {
-          id: string;
-          prenom: string;
-          nom: string;
-          photo_url: string | null;
-        } | null;
-      };
-      const rows = (data ?? []) as unknown as Row[];
+      const rows = brutes.map((r) => ({
+        id: r.id,
+        pickup_adresse: r.pickup_adresse,
+        passager: identites.get(r.passager_id) ?? null,
+      }));
 
       // Build the passengers array. Always include myself (in case RLS
       // doesn't return my own row in the same query).

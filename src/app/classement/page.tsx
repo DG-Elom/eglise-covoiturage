@@ -54,7 +54,7 @@ export default async function ClassementPage() {
   let entries: ClassementEntry[] = [];
   if (scored.length > 0) {
     const { data: profiles } = await supabase
-      .from("profiles")
+      .from("profiles_public")
       .select("id, prenom, nom, photo_url")
       .in(
         "id",

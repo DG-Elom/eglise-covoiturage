@@ -28,6 +28,7 @@ const API_ERROR_MAP: Record<string, string> = {
   not_found: "Élément introuvable. Il a peut-être été supprimé.",
   instance_full: "Ce trajet est complet.",
   already_requested: "Tu as déjà une demande pour ce trajet.",
+  own_trip: "C'est ton trajet : tu ne peux pas y réserver de place.",
   rate_limited: "Trop de demandes. Patiente un peu avant de réessayer.",
 };
 
@@ -77,6 +78,11 @@ const PATTERN_MAP: Array<{ test: RegExp; message: string }> = [
   {
     test: /instance_full/i,
     message: "Ce trajet est complet.",
+  },
+  // Trigger metier own_trip (v50) : un conducteur sur son propre trajet
+  {
+    test: /own_trip/i,
+    message: "C'est ton trajet : tu ne peux pas y réserver de place.",
   },
 ];
 

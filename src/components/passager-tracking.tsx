@@ -50,18 +50,23 @@ export function PassagerTracking({
     };
   }, [pickupAdresse]);
 
-  // Subscribe to realtime channel
+  // Subscribe to realtime channel (privé : politiques realtime.messages, v49)
   useEffect(() => {
     const supabase = createClient();
     const channel = supabase
-      .channel(`trajet-${trajetInstanceId}`)
+      .channel(`trajet-${trajetInstanceId}`, { config: { private: true } })
       .on("broadcast", { event: "pos" }, (msg) => {
         const p = msg.payload as Pos;
         if (typeof p?.lat !== "number" || typeof p?.lng !== "number") return;
         setConducteurPos(p);
         setWaiting(false);
       })
-      .subscribe();
+      .subscribe((status) => {
+        // Canal privé : un refus d'autorisation arrive en CHANNEL_ERROR.
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          toast.error("Suivi en direct indisponible pour ce trajet.");
+        }
+      });
     channelRef.current = channel;
     return () => {
       channel.unsubscribe();

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { idsUniques, indexerParId } from "@/lib/profils-publics";
 import {
   compatibleDrivers,
   type DemandeMatch,
@@ -91,8 +92,7 @@ export async function GET(
   const { data: trajets, error: trajetsErr } = await supabase
     .from("trajets")
     .select(
-      `id, conducteur_id, culte_id, sens, places_total, depart_adresse, heure_depart, depart_position,
-       conducteur:profiles!trajets_conducteur_id_fkey (prenom, nom, photo_url, suspended)`,
+      `id, conducteur_id, culte_id, sens, places_total, depart_adresse, heure_depart, depart_position`,
     )
     .eq("actif", true)
     .eq("culte_id", d.culte_id)
@@ -102,12 +102,24 @@ export async function GET(
     return NextResponse.json({ error: "Erreur de chargement" }, { status: 500 });
   }
 
-  const rows = (trajets ?? []) as unknown as (TrajetRow & {
-    conducteur: (TrajetRow["conducteur"] & { suspended: boolean }) | null;
-  })[];
+  // Conducteurs via la vue publique : un conducteur suspendu ou non validé n'y
+  // figure pas (pour un non-admin) et son trajet n'est pas suggéré.
+  const bruts = (trajets ?? []) as unknown as Omit<TrajetRow, "conducteur">[];
+  const { data: conducteursData } = await supabase
+    .from("profiles_public")
+    .select("id, prenom, nom, photo_url, suspended")
+    .in(
+      "id",
+      idsUniques(bruts.map((t) => t.conducteur_id)),
+    );
+  const conducteurs = indexerParId(conducteursData ?? []);
+  const rows = bruts.map((t) => ({
+    ...t,
+    conducteur: conducteurs.get(t.conducteur_id) ?? null,
+  }));
 
   const matchTrajets: (TrajetMatch & { row: (typeof rows)[number] })[] = rows
-    .filter((t) => !t.conducteur?.suspended)
+    .filter((t) => t.conducteur && !t.conducteur.suspended)
     .map((t) => ({
       id: t.id,
       culte_id: t.culte_id,

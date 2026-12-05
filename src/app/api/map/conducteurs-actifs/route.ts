@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { anonymiserTrajet, type TrajetRaw } from "./_logic";
+import { idsUniques, indexerParId } from "@/lib/profils-publics";
 
 export const runtime = "nodejs";
 
@@ -40,7 +41,7 @@ export async function GET(): Promise<NextResponse> {
     .select(
       `id, sens, places_total, depart_position,
        culte:cultes!inner (libelle, heure, jour_semaine),
-       conducteur:profiles!trajets_conducteur_id_fkey (suspended)`,
+       conducteur_id`,
     )
     .eq("actif", true)
     .limit(100);
@@ -49,12 +50,20 @@ export async function GET(): Promise<NextResponse> {
     return NextResponse.json({ error: "Erreur de chargement" }, { status: 500 });
   }
 
-  const rows = (trajets ?? []) as unknown as (TrajetRow & {
-    conducteur: { suspended: boolean };
-  })[];
+  const rows = (trajets ?? []) as unknown as (TrajetRow & { conducteur_id: string })[];
+
+  // Conducteurs via la vue publique : suspendus / non validés absents (non-admin).
+  const { data: conducteursData } = await supabase
+    .from("profiles_public")
+    .select("id, suspended")
+    .in("id", idsUniques(rows.map((t) => t.conducteur_id)));
+  const conducteurs = indexerParId(conducteursData ?? []);
 
   const result = rows
-    .filter((t) => !t.conducteur?.suspended)
+    .filter((t) => {
+      const c = conducteurs.get(t.conducteur_id);
+      return !!c && !c.suspended;
+    })
     .map((t) => {
       const coords = extractCoords(t.depart_position);
       if (!coords) return null;

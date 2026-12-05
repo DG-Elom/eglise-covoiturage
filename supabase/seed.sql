@@ -168,27 +168,28 @@ INSERT INTO auth.identities (
 );
 
 -- ─── Profiles ─────────────────────────────────────────────────────────────────
+-- statut_compte 'valide' : depuis v48 un profil naît 'en_attente' (bloqué par la RLS).
 INSERT INTO public.profiles (
   id, nom, prenom, telephone, role,
-  charte_acceptee_at, is_admin, suspended,
+  charte_acceptee_at, is_admin, suspended, statut_compte,
   created_at, updated_at
 ) VALUES (
   'a0000000-0000-0000-0000-000000000001',
   'Passager', 'TestPassager', '0601010101',
   'passager',
-  now(), false, false,
+  now(), false, false, 'valide',
   now(), now()
 );
 
 INSERT INTO public.profiles (
   id, nom, prenom, telephone, role,
-  charte_acceptee_at, is_admin, suspended,
+  charte_acceptee_at, is_admin, suspended, statut_compte,
   created_at, updated_at
 ) VALUES (
   'b0000000-0000-0000-0000-000000000002',
   'Conducteur', 'TestConducteur', '0602020202',
   'conducteur',
-  now(), false, false,
+  now(), false, false, 'valide',
   now(), now()
 );
 

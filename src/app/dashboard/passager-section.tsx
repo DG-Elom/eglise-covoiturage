@@ -5,17 +5,15 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Calendar, MapPin, Phone, Car, X, Clock, Check, MessageCircle, MessageSquareText, Star, Heart } from "lucide-react";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/avatar";
-
-import { confirmToast } from "@/lib/confirm";
-import { humanizeApiError } from "@/lib/errors";
 import { PassagerTracking } from "@/components/passager-tracking";
 import { ReportButton } from "@/components/report-button";
 import { RateTripModal } from "@/components/rate-trip-modal";
 import { PassagerRouteView } from "@/components/passager-route-view";
 import { SendThanksModal } from "@/components/send-thanks-modal";
-import { SubscribeButton } from "@/components/subscribe-button";
+import { MotifAnnulationModal, type ChoixMotif } from "@/components/motif-annulation-modal";
+import { annulerReservation, messageErreurAnnulation } from "@/lib/annulation-client";
+import { resumeMotif } from "@/lib/annulation";
 
 const STATUT_LABEL: Record<string, { label: string; tone: string }> = {
   pending: {
@@ -50,6 +48,9 @@ export type PassagerReservation = {
   sens: "aller" | "retour";
   pickup_adresse: string;
   demande_le: string;
+  annulee_par?: "passager" | "conducteur" | null;
+  motif_annulation?: string | null;
+  motif_annulation_detail?: string | null;
   trajets_instances: {
     id: string;
     date: string;
@@ -62,7 +63,8 @@ export type PassagerReservation = {
         id: string;
         prenom: string;
         nom: string;
-        telephone: string;
+        /** Null tant que la demande n'est pas acceptée (RLS v48). */
+        telephone: string | null;
         voiture_modele: string | null;
         voiture_couleur: string | null;
         voiture_photo_url: string | null;
@@ -70,7 +72,6 @@ export type PassagerReservation = {
       } | null;
     } | null;
   } | null;
-  subscription?: { id: string } | null;
 };
 
 export function PassagerSection({
@@ -135,6 +136,7 @@ function ReservationCard({
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const [rated, setRated] = useState(initiallyRated);
   const [showRateModal, setShowRateModal] = useState(false);
   const [showThanksModal, setShowThanksModal] = useState(false);
@@ -155,27 +157,25 @@ function ReservationCard({
   const peutAnnuler =
     reservation.statut === "pending" || reservation.statut === "accepted";
 
-  async function annuler() {
-    const ok = await confirmToast("Annuler cette demande ?", {
-      confirmLabel: "Annuler la demande",
-      cancelLabel: "Garder",
-      destructive: true,
-    });
-    if (!ok) return;
+  // Motif facultatif ; la place est libérée tout de suite et le conducteur
+  // prévenu (in-app + push + e-mail) côté serveur.
+  async function annuler(choix: ChoixMotif) {
     setLoading(true);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("reservations")
-      .update({ statut: "cancelled", cancelled_le: new Date().toISOString() } as never)
-      .eq("id", reservation.id);
+    const res = await annulerReservation(reservation.id, choix);
     setLoading(false);
-    if (error) {
-      toast.error(humanizeApiError(error));
+    if (!res.ok) {
+      toast.error(messageErreurAnnulation(res.error));
       return;
     }
-    toast.success("Demande annulée");
+    setShowCancelModal(false);
+    toast.success("Réservation annulée, le conducteur est prévenu");
     router.refresh();
   }
+
+  const motifAnnulation =
+    reservation.statut === "cancelled"
+      ? resumeMotif(reservation.motif_annulation, reservation.motif_annulation_detail)
+      : null;
 
   return (
     <li className="rounded-xl border border-slate-200 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900">
@@ -218,22 +218,26 @@ function ReservationCard({
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <a
-                href={`tel:${conducteur.telephone}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
-              >
-                <Phone className="size-3" />
-                {conducteur.telephone}
-              </a>
-              <a
-                href={`sms:${conducteur.telephone}?body=${encodeURIComponent(
-                  `Bonjour ${conducteur.prenom}, c'est ${myPrenom} pour notre covoiturage ICC Metz 🚗`,
-                )}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
-              >
-                <MessageSquareText className="size-3" />
-                SMS
-              </a>
+              {conducteur.telephone && (
+                <>
+                  <a
+                    href={`tel:${conducteur.telephone}`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
+                  >
+                    <Phone className="size-3" />
+                    {conducteur.telephone}
+                  </a>
+                  <a
+                    href={`sms:${conducteur.telephone}?body=${encodeURIComponent(
+                      `Bonjour ${conducteur.prenom}, c'est ${myPrenom} pour notre covoiturage ICC Metz 🚗`,
+                    )}`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
+                  >
+                    <MessageSquareText className="size-3" />
+                    SMS
+                  </a>
+                </>
+              )}
               <Link
                 href={`/messages/${reservation.id}`}
                 className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
@@ -307,17 +311,40 @@ function ReservationCard({
           </div>
         </div>
 
+        {reservation.statut === "cancelled" && reservation.annulee_par === "conducteur" && (
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600 dark:text-slate-400">
+            <span>Annulée par le conducteur{motifAnnulation ? ` · ${motifAnnulation}` : ""}</span>
+            <Link
+              href={`/messages/${reservation.id}`}
+              className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+            >
+              <MessageCircle className="size-3" />
+              Message
+            </Link>
+          </p>
+        )}
+
         {peutAnnuler && (
           <div className="pt-1">
             <button
               type="button"
-              onClick={annuler}
+              onClick={() => setShowCancelModal(true)}
               disabled={loading}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <X className="size-3" />
-              Annuler ma demande
+              {reservation.statut === "accepted" ? "Annuler ma réservation" : "Annuler ma demande"}
             </button>
+            <MotifAnnulationModal
+              open={showCancelModal}
+              role="passager"
+              titre="Annuler ta réservation ?"
+              description="Ta place sera libérée tout de suite et le conducteur prévenu."
+              confirmLabel="Confirmer l'annulation"
+              loading={loading}
+              onConfirm={(c) => void annuler(c)}
+              onClose={() => setShowCancelModal(false)}
+            />
           </div>
         )}
 
@@ -343,20 +370,6 @@ function ReservationCard({
             </button>
           </div>
         )}
-
-        {(reservation.statut === "accepted" || reservation.statut === "completed") &&
-          inst?.trajet_id && (
-            <div className="pt-1">
-              <SubscribeButton
-                trajetId={inst.trajet_id}
-                sens={reservation.sens}
-                fromReservationId={reservation.id}
-                pickupAdresse={reservation.pickup_adresse}
-                initialSubscribed={!!reservation.subscription}
-                initialSubscriptionId={reservation.subscription?.id ?? null}
-              />
-            </div>
-          )}
       </div>
 
       {showRateModal && conducteur && (

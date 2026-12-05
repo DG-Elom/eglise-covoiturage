@@ -21,6 +21,8 @@ type Props = {
   trajetInstanceId: string;
   placesTotal: number;
   initialPlacesRestantes?: number;
+  /** Appelé à chaque nouvelle valeur (initiale puis temps réel). */
+  onChange?: (restantes: number) => void;
 };
 
 const colorMap: Record<PlacesColor, string> = {
@@ -35,12 +37,22 @@ export function PlacesRestantesLive({
   trajetInstanceId,
   placesTotal,
   initialPlacesRestantes,
+  onChange,
 }: Props) {
   const [restantes, setRestantes] = useState<number>(
     initialPlacesRestantes ?? placesTotal,
   );
   const [flash, setFlash] = useState(false);
   const prevRef = useRef(restantes);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+
+  useEffect(() => {
+    onChangeRef.current?.(restantes);
+  }, [restantes]);
 
   useEffect(() => {
     let cancelled = false;
