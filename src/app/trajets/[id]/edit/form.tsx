@@ -4,7 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-import { Loader2, Save, MapPin } from "lucide-react";
+import { Save, MapPin } from "lucide-react";
+import { Button } from "@/components/ui";
+import {
+  EtapeCard,
+  OptionsRayon,
+  PlacesStepper,
+  SensChoix,
+  choixClasse,
+} from "@/components/trajet-form-parts";
+import { placesMinimum } from "@/lib/conducteur-ui";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import { Map } from "@/components/map";
 import { getDrivingRoute, type GeocodeResult, type RouteResult } from "@/lib/mapbox";
@@ -123,8 +132,26 @@ export function EditTrajetForm({
     return Array.from(set).sort();
   }, [dates, existingDateStrings]);
 
+  // B9 : pas moins de places que de passagers déjà acceptés sur une date à
+  // venir encore cochée (même règle que la garde serveur : par date). Un
+  // trajet déjà en dessous n'est pas forcé à monter.
+  const placesMin = useMemo(() => {
+    const today = aujourdhuiParis();
+    const conservees = instances
+      .filter((i) => datesSelected.has(i.date.slice(0, 10)) && i.date.slice(0, 10) >= today)
+      .map((i) => i.id);
+    return placesMinimum(reservations, conservees);
+  }, [instances, reservations, datesSelected]);
+  const placesPlancher = Math.min(placesMin, trajet.places_total);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (places < placesPlancher) {
+      toast.error(
+        `${placesMin} passager${placesMin > 1 ? "s sont" : " est"} déjà accepté${placesMin > 1 ? "s" : ""} sur une date : garde au moins ${placesMin} place${placesMin > 1 ? "s" : ""}.`,
+      );
+      return;
+    }
     if (editingAdresse && !adresse) {
       toast.error("Choisis une nouvelle adresse ou annule la modification");
       return;
@@ -306,24 +333,25 @@ export function EditTrajetForm({
 
   return (
     <>
-    <form onSubmit={onSubmit} className="space-y-6">
-      <Section title="Point de départ">
+    <form onSubmit={onSubmit} className="space-y-5">
+      <EtapeCard titre="Point de départ">
         {!editingAdresse ? (
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2">
-              <MapPin className="size-4 text-slate-400 mt-0.5 shrink-0 dark:text-slate-500" />
-              <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Adresse actuelle</p>
-                <p className="text-sm text-slate-800 dark:text-slate-200">{trajet.depart_adresse}</p>
+            <div className="flex min-w-0 items-start gap-2">
+              <MapPin className="mt-1 size-5 shrink-0 text-ardoise-pale dark:text-slate-500" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-sm text-ardoise-pale dark:text-slate-400">Adresse actuelle</p>
+                <p className="text-base text-ardoise dark:text-slate-200">{trajet.depart_adresse}</p>
               </div>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="secondaire"
+              size="sm"
               onClick={() => setEditingAdresse(true)}
-              className="text-xs font-medium text-emerald-700 hover:underline shrink-0 dark:text-emerald-400"
+              aria-label="Changer l'adresse de départ"
             >
               Changer
-            </button>
+            </Button>
           </div>
         ) : (
           <>
@@ -333,16 +361,16 @@ export function EditTrajetForm({
               placeholder="Saisis ta nouvelle adresse de départ"
             />
             <div className="mt-2 flex justify-end">
-              <button
-                type="button"
+              <Button
+                variant="fantome"
+                size="sm"
                 onClick={() => {
                   setEditingAdresse(false);
                   setAdresse(null);
                 }}
-                className="text-xs font-medium text-slate-500 hover:underline dark:text-slate-400"
               >
-                Annuler le changement
-              </button>
+                Garder l&apos;ancienne adresse
+              </Button>
             </div>
             {adresse && (
               <>
@@ -363,63 +391,53 @@ export function EditTrajetForm({
                   }
                   className="mt-3 h-64 w-full rounded-lg overflow-hidden"
                 />
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-sm text-ardoise-pale dark:text-slate-400">
                   {routeLoading
                     ? "Calcul de l'itinéraire…"
                     : route
-                      ? `Itinéraire : ${route.distanceKm.toFixed(1)} km · ${Math.round(route.durationSec / 60)} min · zone visible = ${rayon} km autour de la route`
-                      : "Itinéraire non disponible. Le matching se fera en ligne droite."}
+                      ? `Itinéraire : ${route.distanceKm.toFixed(1)} km · ${Math.round(route.durationSec / 60)} min`
+                      : "Itinéraire non disponible : on te proposera les passagers en ligne droite."}
                 </p>
               </>
             )}
           </>
         )}
-      </Section>
+      </EtapeCard>
 
-      <Section title="Programme">
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm opacity-80 dark:border-slate-700 dark:bg-slate-950">
-          <div className="font-medium text-slate-800 dark:text-slate-200">{culte.libelle}</div>
-          <div className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
+      <EtapeCard titre="Programme">
+        <div className="rounded-bouton border border-creme-200 bg-creme-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-950">
+          <div className="text-base font-semibold text-ardoise dark:text-slate-200">{culte.libelle}</div>
+          <div className="mt-0.5 text-sm text-ardoise-pale dark:text-slate-400">
             {formatProgramme({ jours_semaine: culte.jours_semaine, date_debut: culte.date_debut, date_fin: culte.date_fin, jour_semaine: culte.jour_semaine })} · {culte.heure.slice(0, 5)}
           </div>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Le programme ne peut pas être modifié sur un trajet existant.
+          <p className="mt-2 text-sm text-ardoise-pale dark:text-slate-400">
+            Le programme ne change pas sur un trajet existant. Pour un autre programme, propose un nouveau trajet.
           </p>
         </div>
-      </Section>
+      </EtapeCard>
 
-      <Section title="Dates où tu es disponible">
+      <EtapeCard
+        titre="Tes dates"
+        aide="Chaque date reste ouverte à tous : les passagers réservent date par date."
+      >
         {allDateStrings.length === 0 ? (
-          <p className="text-sm text-slate-500">Aucune date disponible.</p>
+          <p className="text-base text-ardoise-pale dark:text-slate-400">Aucune date disponible.</p>
         ) : (
           <>
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-xs text-slate-500">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-sm text-ardoise-pale dark:text-slate-400">
                 Coche les dates où tu peux conduire.
               </p>
-              <button
-                type="button"
-                onClick={toggleAllDates}
-                className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-              >
-                {datesSelected.size === allDateStrings.length
-                  ? "Tout décocher"
-                  : "Tout cocher"}
-              </button>
+              <Button variant="fantome" size="sm" onClick={toggleAllDates}>
+                {datesSelected.size === allDateStrings.length ? "Tout décocher" : "Tout cocher"}
+              </Button>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {allDateStrings.map((ds) => {
                 const checked = datesSelected.has(ds);
                 const d = new Date(ds);
                 return (
-                  <label
-                    key={ds}
-                    className={`cursor-pointer rounded-lg border px-3 py-2 text-center text-sm transition ${
-                      checked
-                        ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                        : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500"
-                    }`}
-                  >
+                  <label key={ds} className={choixClasse(checked)}>
                     <input
                       type="checkbox"
                       checked={checked}
@@ -433,41 +451,15 @@ export function EditTrajetForm({
             </div>
           </>
         )}
-      </Section>
+      </EtapeCard>
 
-      <Section title="Sens du trajet">
-        <div className="grid gap-2 sm:grid-cols-3">
-          {(
-            [
-              { v: "aller", l: "Aller seulement" },
-              { v: "retour", l: "Retour seulement" },
-              { v: "aller_retour", l: "Aller-retour" },
-            ] as const
-          ).map((s) => (
-            <label
-              key={s.v}
-              className={`cursor-pointer rounded-lg border px-3 py-2 text-center text-sm transition ${
-                sens === s.v
-                  ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                  : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500"
-              }`}
-            >
-              <input
-                type="radio"
-                name="sens"
-                checked={sens === s.v}
-                onChange={() => setSens(s.v)}
-                className="sr-only"
-              />
-              {s.l}
-            </label>
-          ))}
-        </div>
-      </Section>
+      <EtapeCard titre="Sens du trajet">
+        <SensChoix value={sens} onChange={setSens} />
+      </EtapeCard>
 
-      <Section title="Heure de départ">
+      <EtapeCard titre="Heure de départ">
         <label className="block">
-          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span className="text-base text-ardoise-doux dark:text-slate-300">
             Tu pars de chez toi vers
           </span>
           <input
@@ -475,63 +467,34 @@ export function EditTrajetForm({
             value={heureDepart}
             onChange={(e) => setHeureDepart(e.target.value)}
             step={300}
-            className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm sm:w-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="mt-1 min-h-11 w-full rounded-bouton border border-creme-300 bg-white px-3 py-2 text-base text-ardoise focus:border-emeraude-700 focus:outline-none focus:ring-2 focus:ring-emeraude-700/30 sm:w-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
-          <p className="mt-1.5 text-xs text-slate-500">
+          <span className="mt-1.5 block text-sm text-ardoise-pale dark:text-slate-400">
             Les passagers verront que tu pars entre <strong>{heureDepart}</strong>{" "}
             et <strong>{addMinutes(heureDepart, 30)}</strong>.
-          </p>
+          </span>
         </label>
-      </Section>
+      </EtapeCard>
 
-      <Section title="Détails">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Places disponibles
-            </span>
-            <input
-              type="number"
-              min={1}
-              max={8}
-              value={places}
-              onChange={(e) => setPlaces(Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Rayon de détour : <strong>{rayon} km</strong>
-            </span>
-            <input
-              type="range"
-              min={0.5}
-              max={10}
-              step={0.5}
-              value={rayon}
-              onChange={(e) => setRayon(Number(e.target.value))}
-              className="mt-2 w-full"
-            />
-            <div className="flex justify-between text-[10px] text-slate-400 mt-0.5 dark:text-slate-500">
-              <span>1 km</span>
-              <span>10 km</span>
-            </div>
-          </label>
-        </div>
-      </Section>
+      <EtapeCard titre="Places">
+        <PlacesStepper
+          value={places}
+          onChange={setPlaces}
+          min={placesPlancher}
+          hint={
+            placesMin > 1
+              ? `${placesMin} passagers sont déjà acceptés sur une même date : tu ne peux pas descendre en dessous de ${placesMin} places.`
+              : undefined
+          }
+        />
+      </EtapeCard>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition dark:bg-emerald-600 dark:hover:bg-emerald-500"
-      >
-        {loading ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Save className="size-4" />
-        )}
+      <OptionsRayon rayon={rayon} onChange={setRayon} />
+
+      <Button type="submit" size="lg" fullWidth loading={loading}>
+        {!loading && <Save className="size-5" aria-hidden="true" />}
         Enregistrer les modifications
-      </button>
+      </Button>
     </form>
 
       <MotifAnnulationModal
@@ -549,20 +512,5 @@ export function EditTrajetForm({
         onClose={() => setMotifModal(null)}
       />
     </>
-  );
-}
-
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-      <h2 className="mb-3 text-sm font-medium text-slate-700 dark:text-slate-300">{title}</h2>
-      {children}
-    </div>
   );
 }

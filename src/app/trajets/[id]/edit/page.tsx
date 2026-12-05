@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
+import { TrajetIntrouvable } from "@/components/trajet-introuvable";
 import { EditTrajetForm } from "./form";
 
 export default async function EditTrajetPage({
@@ -31,13 +32,34 @@ export default async function EditTrajetPage({
     .eq("id", id)
     .maybeSingle();
 
+  const header = (
+    <AppHeader
+      title="Modifier le trajet"
+      back={{ href: "/dashboard" }}
+      user={{
+        prenom: profile.prenom,
+        nom: profile.nom,
+        email: user.email,
+        photoUrl: profile.photo_url,
+      }}
+      isAdmin={!!profile.is_admin}
+    />
+  );
+
   if (
     !trajet ||
     trajet.conducteur_id !== user.id ||
     trajet.actif === false ||
     !trajet.cultes
   ) {
-    redirect("/dashboard");
+    return (
+      <>
+        {header}
+        <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
+          <TrajetIntrouvable />
+        </main>
+      </>
+    );
   }
 
   const { data: instances } = await supabase
@@ -59,21 +81,11 @@ export default async function EditTrajetPage({
 
   return (
     <>
-      <AppHeader
-        title="Modifier le trajet"
-        back={{ href: "/dashboard" }}
-        user={{
-          prenom: profile.prenom,
-          nom: profile.nom,
-          email: user.email,
-          photoUrl: profile.photo_url,
-        }}
-        isAdmin={!!profile.is_admin}
-      />
+      {header}
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
-        <p className="mb-6 text-sm text-slate-600 dark:text-slate-400">
-          Mets à jour les informations de ton trajet. Les passagers concernés
-          seront prévenus si tu retires des dates.
+        <p className="mb-6 text-base text-ardoise-doux dark:text-slate-400">
+          Change ce qu&apos;il faut. Si tu retires une date où des passagers
+          sont inscrits, ils seront prévenus tout de suite.
         </p>
         <EditTrajetForm
           trajet={{
