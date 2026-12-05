@@ -41,6 +41,7 @@ import { ConducteurTracking } from "@/components/conducteur-tracking";
 import { RateTripModal } from "@/components/rate-trip-modal";
 import { ProfileRatingBadge } from "@/components/profile-rating-badge";
 import { SendThanksModal } from "@/components/send-thanks-modal";
+import { Badge, EmptyState, IconButton, SeatDots } from "@/components/ui";
 
 const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const JOURS_LONGS = [
@@ -114,9 +115,12 @@ export function ConducteurSection({
 }) {
   if (trajets.length === 0) {
     return (
-      <p className="mt-3 rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
-        Tu n&apos;as pas encore proposé de trajet.
-      </p>
+      <EmptyState
+        className="mt-3 rounded-carte border border-dashed border-creme-300 bg-white dark:border-slate-700 dark:bg-slate-900"
+        icon={<Users className="size-8" strokeWidth={2} />}
+        title="Pas encore de trajet proposé"
+        description="Quand tu proposeras des places, tes passagers apparaîtront ici."
+      />
     );
   }
 
@@ -246,32 +250,31 @@ function TrajetCard({
             <span className="truncate">{trajet.depart_adresse}</span>
           </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
+        <div className="flex shrink-0 items-center">
+          <IconButton
             onClick={repeatNextWeeks}
             disabled={repeating}
+            aria-label="Reproduire les 4 prochaines semaines"
             title="Reproduire les 4 prochaines semaines"
-            className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400"
-          >
-            <CalendarPlus className="size-4" />
-          </button>
+            icon={<CalendarPlus className="size-5" />}
+            className="hover:text-emeraude-700 dark:hover:text-emeraude-400"
+          />
           <Link
             href={`/trajets/${trajet.id}/edit`}
+            aria-label="Modifier ce trajet"
             title="Modifier ce trajet"
-            className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+            className="inline-flex size-11 items-center justify-center rounded-full text-ardoise-pale transition hover:bg-creme-200 hover:text-ardoise dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
-            <Pencil className="size-4" />
+            <Pencil className="size-5" aria-hidden="true" />
           </Link>
-          <button
-            type="button"
+          <IconButton
             onClick={() => setShowDeleteModal(true)}
             disabled={deleting}
+            aria-label="Supprimer ce trajet"
             title="Supprimer ce trajet"
-            className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-          >
-            <Trash2 className="size-4" />
-          </button>
+            icon={<Trash2 className="size-5" />}
+            className="hover:text-erreur-texte dark:hover:text-red-400"
+          />
         </div>
       </div>
 
@@ -363,6 +366,7 @@ function InstanceBlock({
     (r) => r.statut === "cancelled" && r.annulee_par === "passager",
   );
   const acceptees = activeReservations.filter((r) => r.statut === "accepted").length;
+  const enAttente = activeReservations.length - acceptees;
   const today = new Date().toISOString().slice(0, 10);
   const isPast = instance.date < today;
   const dateLabel = new Date(instance.date).toLocaleDateString("fr-FR", {
@@ -395,7 +399,7 @@ function InstanceBlock({
 
   return (
     <div className="px-4 py-3">
-      <div className="flex items-center justify-between gap-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-base">
         {isPast ? (
           <button
             type="button"
@@ -422,19 +426,24 @@ function InstanceBlock({
           </span>
         )}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500">
-            {acceptees}/{placesTotal} places prises
+          {!isPast && enAttente > 0 && (
+            <Badge tone="attente" className="text-xs">
+              {enAttente} à traiter
+            </Badge>
+          )}
+          <SeatDots total={placesTotal} prises={acceptees} enAttente={enAttente} size="sm" />
+          <span aria-hidden="true" className="text-sm text-ardoise-pale dark:text-slate-400">
+            {acceptees}/{placesTotal}
           </span>
           {!isPast && (
-            <button
-              type="button"
+            <IconButton
               onClick={() => setShowCancelModal(true)}
               disabled={cancelling}
+              aria-label={`Annuler la date du ${dateLabel}`}
               title="Annuler cette date"
-              className="inline-flex size-6 items-center justify-center rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
-            >
-              <CalendarX className="size-3.5" />
-            </button>
+              icon={<CalendarX className="size-5" />}
+              className="hover:text-corail-texte dark:hover:text-orange-300"
+            />
           )}
         </div>
       </div>

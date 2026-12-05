@@ -13,9 +13,11 @@ export default function Loading() {
         <Skeleton className="h-8 w-48 mb-2" />
         <Skeleton className="h-4 w-64 mb-6" />
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Skeleton className="h-16 rounded-xl" />
-          <Skeleton className="h-16 rounded-xl" />
+        {/* Carte du prochain culte, puis les suivants. */}
+        <Skeleton className="h-56 rounded-carte" />
+        <div className="mt-4 space-y-3">
+          <Skeleton className="h-32 rounded-carte" />
+          <Skeleton className="h-32 rounded-carte" />
         </div>
 
         <div className="mt-10 space-y-3">

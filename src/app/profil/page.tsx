@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
+import { BottomNav } from "@/components/bottom-nav";
 import { ProfilForm } from "./form";
 
 export default async function ProfilPage() {
@@ -40,6 +41,10 @@ export default async function ProfilPage() {
           <ProfilForm profile={profile} email={user.email ?? ""} />
         </div>
       </main>
+      <BottomNav
+        peutConduire={profile.role === "conducteur" || profile.role === "les_deux"}
+        peutVoyager={profile.role !== "conducteur"}
+      />
     </>
   );
 }

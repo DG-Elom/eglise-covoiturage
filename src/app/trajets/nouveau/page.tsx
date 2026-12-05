@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
+import { BottomNav } from "@/components/bottom-nav";
 import { NouveauTrajetForm } from "./form";
 import { profilAVoiture } from "@/lib/onboarding";
 
@@ -58,6 +59,7 @@ export default async function NouveauTrajetPage() {
           voitureManquante={!profilAVoiture(profile)}
         />
       </main>
+      <BottomNav peutConduire peutVoyager={profile.role === "les_deux"} />
     </>
   );
 }

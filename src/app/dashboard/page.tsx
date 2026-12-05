@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Car, Search, Plus, AlertCircle, Megaphone, Hand, MapPin } from "lucide-react";
+import { Car, Search, Plus, AlertCircle, Megaphone, Hand, MapPin, Ticket } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
+import { BottomNav } from "@/components/bottom-nav";
 import { DashboardSoundListener } from "@/components/dashboard-sound-listener";
 import { OnlineToggle } from "@/components/online-toggle";
+import { Badge, Card, SectionTitle, buttonVariants } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import { ActionCard } from "./action-card";
+import { ProchainsCultes } from "./prochains-cultes";
+import { RemerciementsSection } from "./remerciements-section";
+import { chargerCultesAVenir, chargerMercisRecus, chargerPersonnesAmenees } from "./accueil-data";
 import { ConducteurSection, type ConducteurTrajet, type RatingInfo } from "./conducteur-section";
 import { PassagerSection, type PassagerReservation } from "./passager-section";
 import {
@@ -151,6 +157,20 @@ export default async function DashboardPage() {
       }
     }
   }
+
+  // Accueil : prochains cultes avec l'offre de places, compteur et remerciements.
+  const [cultesAVenir, personnesAmenees, mercis] = await Promise.all([
+    chargerCultesAVenir(supabase, user.id, new Date()),
+    peutConduire ? chargerPersonnesAmenees(supabase, user.id, today) : Promise.resolve(0),
+    chargerMercisRecus(supabase, user.id),
+  ]);
+
+  // Demandes de passagers en attente de ma réponse sur mes dates à venir.
+  const demandesATraiter = mesTrajets
+    .flatMap((t) => t.trajets_instances)
+    .filter((i) => !i.annule_par_conducteur && i.date >= today)
+    .flatMap((i) => i.reservations)
+    .filter((r) => r.statut === "pending").length;
 
   const [{ count: nbConducteurs }, { count: nbPassagers }] = await Promise.all([
     supabase
@@ -314,156 +334,176 @@ export default async function DashboardPage() {
         isAdmin={!!profile.is_admin}
       />
       <DashboardSoundListener userId={user.id} />
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
-        {peutConduire && nbTrajetsActifs === 0 && (
-          <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/60 dark:bg-amber-950/30">
-            <Car className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div className="flex-1 text-sm">
-              <p className="font-medium text-amber-900 dark:text-amber-100">
-                Tu n&apos;as pas encore proposé de trajet
-              </p>
-              <p className="mt-0.5 text-amber-800/90 dark:text-amber-200/90">
-                Sans conducteurs, les passagers ne peuvent pas covoiturer.
-              </p>
-            </div>
-            <Link
-              href="/trajets/nouveau"
-              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400"
-            >
-              <MapPin className="size-3.5" />
-              Créer mon premier trajet
-            </Link>
-          </div>
-        )}
-
-        <div className="mb-2">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ardoise sm:text-3xl dark:text-slate-100">
             Bonjour {profile.prenom} 👋
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Bienvenue sur ton espace de covoiturage.
+          <p className="mt-1 text-base text-ardoise-pale dark:text-slate-400">
+            Que Dieu bénisse ta journée.
           </p>
         </div>
 
-        <div className="mt-4">
-          <TopConducteurs />
+        <ProchainsCultes
+          cultes={cultesAVenir}
+          peutConduire={peutConduire}
+          peutVoyager={peutVoyager}
+        />
+
+        {/* Raccourcis sur grand écran ; en mobile, la navigation basse les porte. */}
+        <div className="hidden gap-3 sm:grid sm:grid-cols-2">
+          {peutConduire && (
+            <ActionCard
+              href="/trajets/nouveau"
+              icon={<Plus className="size-5" />}
+              title="Proposer un trajet"
+              tone="emerald"
+            />
+          )}
+          {peutVoyager && (
+            <ActionCard
+              href="/trajets/recherche"
+              icon={<Search className="size-5" />}
+              title="Trouver un trajet"
+              tone="slate"
+            />
+          )}
         </div>
 
         {ratioBas && peutConduire && (
-          <div className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/60 dark:bg-amber-950/30">
-            <AlertCircle className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div className="text-sm">
-              <p className="font-medium text-amber-900 dark:text-amber-100">
-                Manque de conducteurs
-              </p>
-              <p className="mt-0.5 text-amber-800/90 dark:text-amber-200/90">
-                {nbPassagers} fidèles cherchent un trajet pour seulement {nbConducteurs}{" "}
-                conducteur{(nbConducteurs ?? 0) > 1 ? "s" : ""}. Propose tes trajets pour
-                aider la famille 🙏
+          <Card className="flex items-start gap-3 border-corail-100 bg-corail-50 dark:border-orange-900/50 dark:bg-orange-950/20">
+            <AlertCircle className="mt-0.5 size-5 shrink-0 text-corail-texte dark:text-orange-300" aria-hidden="true" />
+            <div className="text-base">
+              <p className="font-semibold text-ardoise dark:text-slate-100">On manque de conducteurs</p>
+              <p className="mt-0.5 text-ardoise-doux dark:text-slate-300">
+                {nbPassagers} fidèles cherchent un trajet pour {nbConducteurs}{" "}
+                conducteur{(nbConducteurs ?? 0) > 1 ? "s" : ""}. Une place de plus, c&apos;est
+                quelqu&apos;un de plus au culte 🙏
               </p>
             </div>
-          </div>
+          </Card>
         )}
 
         {ratioBas && !peutConduire && (
-          <div className="mt-6 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/40">
-            <AlertCircle className="mt-0.5 size-5 shrink-0 text-slate-500" />
-            <div className="text-sm">
-              <p className="font-medium text-slate-900 dark:text-slate-100">
-                Tu as une voiture ?
-              </p>
-              <p className="mt-0.5 text-slate-600 dark:text-slate-400">
+          <Card className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 size-5 shrink-0 text-ardoise-pale" aria-hidden="true" />
+            <div className="text-base">
+              <p className="font-semibold text-ardoise dark:text-slate-100">Tu as une voiture ?</p>
+              <p className="mt-0.5 text-ardoise-doux dark:text-slate-300">
                 Beaucoup de fidèles cherchent un trajet. Tu peux passer en mode
-                « conducteur » dans <Link href="/profil" className="underline">ton profil</Link>.
+                « conducteur » dans{" "}
+                <Link href="/profil" className="font-semibold underline underline-offset-2">
+                  ton profil
+                </Link>
+                .
               </p>
             </div>
-          </div>
+          </Card>
         )}
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        {peutConduire && (
-          <ActionCard
-            href="/trajets/nouveau"
-            icon={<Plus className="size-5" />}
-            title="Proposer un trajet"
-            tone="emerald"
-          />
+        <RemerciementsSection personnesAmenees={personnesAmenees} mercis={mercis} userId={user.id} />
+
+        <section aria-labelledby="titre-mes-trajets" className="space-y-6">
+          <SectionTitle>
+            <span id="titre-mes-trajets">Mes trajets à venir</span>
+          </SectionTitle>
+
+          {peutConduire && (
+            <div>
+              <h3 className="flex flex-wrap items-center gap-2 text-lg font-bold text-ardoise dark:text-slate-100">
+                <Car className="size-5 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
+                Je conduis
+                {demandesATraiter > 0 && (
+                  <Badge tone="attente">
+                    {demandesATraiter} demande{demandesATraiter > 1 ? "s" : ""} à traiter
+                  </Badge>
+                )}
+              </h3>
+              {nbTrajetsActifs === 0 ? (
+                // B14 : bandeau empilé en mobile, bouton pleine largeur.
+                <Card className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="flex flex-1 items-start gap-3">
+                    <MapPin className="mt-0.5 size-5 shrink-0 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
+                    <div className="text-base">
+                      <p className="font-semibold text-ardoise dark:text-slate-100">
+                        Tu n&apos;as pas encore proposé de trajet
+                      </p>
+                      <p className="mt-0.5 text-ardoise-doux dark:text-slate-300">
+                        Quelques places dans ta voiture peuvent amener un frère ou une sœur au culte.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/trajets/nouveau"
+                    className={cn(buttonVariants({ variant: "primaire", size: "md" }), "w-full sm:w-auto")}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    Créer mon premier trajet
+                  </Link>
+                </Card>
+              ) : (
+                <ConducteurSection
+                  trajets={mesTrajets}
+                  alreadyRatedIds={alreadyRatedIdsAsConduct}
+                  passagerRatings={passagerRatings}
+                  myPrenom={profile.prenom}
+                />
+              )}
+              <div className="mt-4">
+                <OnlineToggle
+                  initialAvailable={!!profile.available_now}
+                  initialUntil={profile.available_until}
+                />
+              </div>
+            </div>
+          )}
+
+          {peutVoyager && (
+            <div>
+              <h3 className="flex items-center gap-2 text-lg font-bold text-ardoise dark:text-slate-100">
+                <Ticket className="size-5 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
+                Mes places réservées
+              </h3>
+              <PassagerSection
+                reservations={mesReservations}
+                alreadyRatedIds={alreadyRatedIds}
+                emergencyName={profile.emergency_contact_name}
+                emergencyPhone={profile.emergency_contact_phone}
+                myPrenom={profile.prenom}
+                myNom={profile.nom ?? ""}
+                myPhotoUrl={profile.photo_url}
+              />
+            </div>
+          )}
+
+          {peutVoyager && mesDemandes.length > 0 && (
+            <div>
+              <h3 className="flex items-center gap-2 text-lg font-bold text-ardoise dark:text-slate-100">
+                <Megaphone className="size-5 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
+                Mes demandes publiées
+              </h3>
+              <MesDemandesSection demandes={mesDemandes} />
+            </div>
+          )}
+        </section>
+
+        {peutConduire && demandesProches.length > 0 && (
+          <section aria-labelledby="titre-demandes-proches">
+            <h2
+              id="titre-demandes-proches"
+              className="flex items-center gap-2 text-xl font-bold text-ardoise dark:text-slate-100"
+            >
+              <Hand className="size-5 text-corail-texte dark:text-orange-300" aria-hidden="true" />
+              Fidèles qui cherchent un trajet
+              <Badge tone="attente">{demandesProches.length}</Badge>
+            </h2>
+            <DemandesProchesSection demandes={demandesProches} />
+          </section>
         )}
-        {peutVoyager && (
-          <ActionCard
-            href="/trajets/recherche"
-            icon={<Search className="size-5" />}
-            title="Trouver un trajet"
-            tone="slate"
-          />
-        )}
-      </div>
 
-      {peutConduire && (
-        <div className="mt-4">
-          <OnlineToggle
-            initialAvailable={!!profile.available_now}
-            initialUntil={profile.available_until}
-          />
-        </div>
-      )}
-
-      {peutConduire && demandesProches.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Hand className="size-5 text-amber-600 dark:text-amber-400" />
-            Fidèles qui cherchent un trajet
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-              {demandesProches.length}
-            </span>
-          </h2>
-          <DemandesProchesSection demandes={demandesProches} />
-        </section>
-      )}
-
-      {peutConduire && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Car className="size-5 text-emerald-600 dark:text-emerald-400" />
-            Mes trajets proposés
-          </h2>
-          <ConducteurSection
-            trajets={mesTrajets}
-            alreadyRatedIds={alreadyRatedIdsAsConduct}
-            passagerRatings={passagerRatings}
-            myPrenom={profile.prenom}
-          />
-        </section>
-      )}
-
-      {peutVoyager && mesDemandes.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Megaphone className="size-5 text-emerald-600 dark:text-emerald-400" />
-            Mes demandes publiées
-          </h2>
-          <MesDemandesSection demandes={mesDemandes} />
-        </section>
-      )}
-
-      {peutVoyager && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Search className="size-5 text-emerald-600 dark:text-emerald-400" />
-            Mes demandes de trajet
-          </h2>
-          <PassagerSection
-            reservations={mesReservations}
-            alreadyRatedIds={alreadyRatedIds}
-            emergencyName={profile.emergency_contact_name}
-            emergencyPhone={profile.emergency_contact_phone}
-            myPrenom={profile.prenom}
-            myNom={profile.nom ?? ""}
-            myPhotoUrl={profile.photo_url}
-          />
-        </section>
-      )}
+        <TopConducteurs />
       </main>
+      <BottomNav peutConduire={peutConduire} peutVoyager={peutVoyager} />
     </>
   );
 }

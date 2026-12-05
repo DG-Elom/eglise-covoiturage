@@ -54,11 +54,16 @@ export function RechercheForm({
   cultes,
   conducteurRatings,
   recentAddresses,
+  initialCulteId,
+  initialDate,
 }: {
   passagerId: string;
   cultes: Culte[];
   conducteurRatings?: Record<string, ConducteurRating>;
   recentAddresses?: string[];
+  /** Présélection depuis l'accueil (« Trouver une place » sur un culte). */
+  initialCulteId?: string;
+  initialDate?: string;
 }) {
   const userId = passagerId;
   const router = useRouter();
@@ -66,9 +71,13 @@ export function RechercheForm({
   const [loading, setLoading] = useState(false);
   const [reserving, setReserving] = useState<string | null>(null);
   const [adresse, setAdresse] = useState<GeocodeResult | null>(null);
-  const [culteId, setCulteId] = useState(cultes[0]?.id ?? "");
+  const [culteId, setCulteId] = useState(
+    initialCulteId && cultes.some((c) => c.id === initialCulteId)
+      ? initialCulteId
+      : (cultes[0]?.id ?? ""),
+  );
   const [sens, setSens] = useState<Sens>("aller");
-  const [date, setDate] = useState<string>("");
+  const [date, setDate] = useState<string>(initialDate ?? "");
   const [results, setResults] = useState<TrajetCompatible[] | null>(null);
   const [fullDialog, setFullDialog] = useState<{
     alternatives: TrajetAlternative[];

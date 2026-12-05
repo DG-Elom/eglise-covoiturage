@@ -30,6 +30,14 @@ export function masquerBoutonBugSurPage(pathname: string | null): boolean {
   );
 }
 
+/**
+ * Pages où la navigation basse mobile est affichée et où le bouton reste
+ * visible : il remonte au-dessus de la barre pour ne pas la recouvrir.
+ */
+export function boutonBugAuDessusNavBasse(pathname: string | null): boolean {
+  return pathname === "/dashboard";
+}
+
 /** Vrai si l'élément ouvre un clavier ou une saisie (input texte, textarea, select, contenteditable). */
 export function estChampDeSaisie(el: Element | null): boolean {
   if (!el) return false;

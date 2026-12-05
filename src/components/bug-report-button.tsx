@@ -5,7 +5,12 @@ import { usePathname } from "next/navigation";
 import { Bug, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { IconButton } from "@/components/ui/icon-button";
-import { estChampDeSaisie, masquerBoutonBugSurPage } from "./bug-report-visibility";
+import { cn } from "@/lib/utils";
+import {
+  boutonBugAuDessusNavBasse,
+  estChampDeSaisie,
+  masquerBoutonBugSurPage,
+} from "./bug-report-visibility";
 
 const CATEGORIES = [
   { value: "crash", label: "L'app plante / ne charge pas" },
@@ -100,7 +105,12 @@ export function BugReportButton() {
           aria-label="Signaler un bug"
           variant="contour"
           icon={<Bug className="size-4" />}
-          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-20 opacity-80 shadow-douce hover:opacity-100 focus-visible:opacity-100"
+          className={cn(
+            "fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-20 opacity-80 shadow-douce hover:opacity-100 focus-visible:opacity-100",
+            // Au-dessus de la navigation basse mobile (h-14 + zone sûre).
+            boutonBugAuDessusNavBasse(pathname) &&
+              "max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
+          )}
         />
       )}
 

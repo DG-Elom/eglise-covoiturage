@@ -2,12 +2,23 @@ import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
+import { BottomNav } from "@/components/bottom-nav";
 import { RechercheForm } from "./form";
 import { deduplicateRecentAddresses } from "./recent-addresses";
 
 export type ConducteurRating = { avg: number | null; count: number };
 
-export default async function RecherchePage() {
+export default async function RecherchePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  // Présélection depuis l'accueil : /trajets/recherche?culte=<id>&date=<YYYY-MM-DD>.
+  const sp = await searchParams;
+  const initialCulteId = typeof sp.culte === "string" ? sp.culte : undefined;
+  const initialDate =
+    typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : undefined;
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -16,7 +27,7 @@ export default async function RecherchePage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, prenom, nom, photo_url, is_admin")
+    .select("id, prenom, nom, photo_url, is_admin, role")
     .eq("id", user.id)
     .maybeSingle();
   if (!profile) redirect("/onboarding");
@@ -97,8 +108,14 @@ export default async function RecherchePage() {
           cultes={cultes ?? []}
           conducteurRatings={conducteurRatings}
           recentAddresses={recentAddresses}
+          initialCulteId={initialCulteId}
+          initialDate={initialDate}
         />
       </main>
+      <BottomNav
+        peutConduire={profile.role === "conducteur" || profile.role === "les_deux"}
+        peutVoyager={profile.role !== "conducteur"}
+      />
     </>
   );
 }
