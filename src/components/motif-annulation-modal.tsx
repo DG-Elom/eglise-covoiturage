@@ -2,6 +2,9 @@
 
 import { useRef, useState } from "react";
 import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Field, Textarea } from "@/components/ui/field";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   DETAIL_MAX,
   LIBELLES_MOTIF,
@@ -67,15 +70,13 @@ function Inner({ role, titre, description, confirmLabel, loading, onConfirm, onC
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
             )}
           </div>
-          <button
-            type="button"
+          <IconButton
             onClick={onClose}
             disabled={loading}
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800"
             aria-label="Fermer"
-          >
-            <X className="size-4" />
-          </button>
+            icon={<X className="size-5" />}
+            className="-mr-2 -mt-1"
+          />
         </div>
 
         <form onSubmit={submit} className="space-y-4 px-5 py-4">
@@ -92,10 +93,10 @@ function Inner({ role, titre, description, confirmLabel, loading, onConfirm, onC
                     type="button"
                     aria-pressed={actif}
                     onClick={() => setMotif(actif && !motifRequis ? null : m)}
-                    className={`rounded-full border px-3 py-1.5 text-xs transition ${
+                    className={`min-h-11 rounded-full border px-4 py-2 text-sm transition ${
                       actif
-                        ? "border-amber-500 bg-amber-50 font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
-                        : "border-slate-200 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500"
+                        ? "border-corail bg-corail-50 font-semibold text-corail-texte dark:bg-orange-950/40 dark:text-orange-200"
+                        : "border-creme-300 bg-white text-ardoise-doux hover:border-ardoise-pale dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-500"
                     }`}
                   >
                     {LIBELLES_MOTIF[m]}
@@ -105,39 +106,23 @@ function Inner({ role, titre, description, confirmLabel, loading, onConfirm, onC
             </div>
           </fieldset>
 
-          <div>
-            <label
-              htmlFor="motif-detail"
-              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              Précision <span className="font-normal text-slate-400">(facultatif)</span>
-            </label>
-            <textarea
+          <Field id="motif-detail" label="Précision" optional>
+            <Textarea
               id="motif-detail"
               value={detail}
               onChange={(e) => setDetail(e.target.value.slice(0, DETAIL_MAX))}
               rows={2}
               placeholder="Un mot pour l'autre personne…"
-              className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
-          </div>
+          </Field>
 
           <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
+            <Button variant="secondaire" onClick={onClose} disabled={loading}>
               Retour
-            </button>
-            <button
-              type="submit"
-              disabled={!peutConfirmer}
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
+            </Button>
+            <Button type="submit" variant="danger" disabled={!peutConfirmer} loading={loading}>
               {loading ? "Annulation…" : confirmLabel}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

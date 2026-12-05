@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { SeatDots } from "@/components/ui/seat-dots";
 
 export type PlacesColor = "emerald" | "amber" | "red";
 
@@ -25,12 +28,10 @@ type Props = {
   onChange?: (restantes: number) => void;
 };
 
-const colorMap: Record<PlacesColor, string> = {
-  emerald:
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300",
-  amber:
-    "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
-  red: "bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300",
+const toneMap: Record<PlacesColor, BadgeTone> = {
+  emerald: "succes",
+  amber: "or",
+  red: "complet",
 };
 
 export function PlacesRestantesLive({
@@ -121,12 +122,19 @@ export function PlacesRestantesLive({
   const label = getPlacesLabel(restantes, placesTotal);
 
   return (
-    <span
+    <Badge
+      tone={toneMap[color]}
       title="Mis à jour en temps réel"
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-colors ${colorMap[color]} ${flash ? "animate-pulse" : ""}`}
+      className={cn("transition-colors", flash && "motion-safe:animate-pulse")}
     >
-      <Users className="size-3 shrink-0" />
-      {label}
-    </span>
+      <Users className="size-3.5 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+      <SeatDots
+        size="sm"
+        total={placesTotal}
+        prises={placesTotal - restantes}
+        className="ml-0.5"
+      />
+    </Badge>
   );
 }

@@ -1,8 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Bug, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
+import { IconButton } from "@/components/ui/icon-button";
+import { estChampDeSaisie, masquerBoutonBugSurPage } from "./bug-report-visibility";
 
 const CATEGORIES = [
   { value: "crash", label: "L'app plante / ne charge pas" },
@@ -17,6 +20,33 @@ export function BugReportButton() {
   const [categorie, setCategorie] = useState<(typeof CATEGORIES)[number]["value"]>(CATEGORIES[0].value);
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
+  const pathname = usePathname();
+  // Rendu du déclencheur après montage seulement : évite un écart d'hydratation
+  // (pathname serveur ≠ navigateur derrière le proxy).
+  const [mounted, setMounted] = useState(false);
+  const [saisieEnCours, setSaisieEnCours] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    function majFocus() {
+      const actif = document.activeElement;
+      // Les champs du formulaire de signalement lui-même ne comptent pas.
+      const dansDialog = !!actif && !!dialogRef.current?.contains(actif);
+      setSaisieEnCours(!dansDialog && estChampDeSaisie(actif));
+    }
+    // focusout : l'élément suivant n'a pas encore le focus, on relit après coup.
+    function surFocusOut() {
+      setTimeout(majFocus, 0);
+    }
+    document.addEventListener("focusin", majFocus);
+    document.addEventListener("focusout", surFocusOut);
+    return () => {
+      document.removeEventListener("focusin", majFocus);
+      document.removeEventListener("focusout", surFocusOut);
+    };
+  }, []);
+
+  const masquerDeclencheur = !mounted || saisieEnCours || masquerBoutonBugSurPage(pathname);
 
   function open() {
     dialogRef.current?.showModal();
@@ -64,14 +94,15 @@ export function BugReportButton() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={open}
-        className="fixed bottom-4 right-4 z-20 flex size-11 items-center justify-center rounded-full border border-slate-200 bg-white shadow-lg hover:border-amber-300 hover:bg-amber-50 transition dark:border-slate-700 dark:bg-slate-900 dark:hover:border-amber-700 dark:hover:bg-amber-950/40"
-        aria-label="Signaler un bug"
-      >
-        <Bug className="size-5 text-slate-500 dark:text-slate-400" />
-      </button>
+      {!masquerDeclencheur && (
+        <IconButton
+          onClick={open}
+          aria-label="Signaler un bug"
+          variant="contour"
+          icon={<Bug className="size-4" />}
+          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-20 opacity-80 shadow-douce hover:opacity-100 focus-visible:opacity-100"
+        />
+      )}
 
       <dialog
         ref={dialogRef}
@@ -86,13 +117,7 @@ export function BugReportButton() {
                 Ton signalement nous aidera à améliorer l&apos;app.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={close}
-              className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 transition dark:text-slate-500 dark:hover:bg-slate-800"
-            >
-              <X className="size-4" />
-            </button>
+            <IconButton onClick={close} aria-label="Fermer" icon={<X className="size-5" />} className="-mr-2 -mt-1" />
           </div>
 
           <div>
