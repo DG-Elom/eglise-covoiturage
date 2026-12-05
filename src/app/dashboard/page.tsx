@@ -281,7 +281,7 @@ export default async function DashboardPage() {
       supabase,
       resasBrutes.map((r) => r.trajets_instances?.trajets?.conducteur_id),
     );
-    const rawReservations: PassagerReservation[] = resasBrutes.map((r) => {
+    mesReservations = resasBrutes.map((r) => {
       const ti = r.trajets_instances;
       if (!ti) return { ...r, trajets_instances: null };
       const tr = ti.trajets;
@@ -301,35 +301,6 @@ export default async function DashboardPage() {
       .select("reservation_id")
       .eq("rater_id", user.id);
     alreadyRatedIds = (ratings ?? []).map((r) => r.reservation_id);
-
-    // Fetch subscriptions actives pour enrichir chaque réservation eligible
-    const eligibleTrajetIds = rawReservations
-      .filter((r) => r.statut === "accepted" || r.statut === "completed")
-      .map((r) => r.trajets_instances?.trajet_id)
-      .filter((id): id is string => Boolean(id));
-
-    const subsByTrajetSens: Map<string, string> = new Map();
-    if (eligibleTrajetIds.length > 0) {
-      const { data: subsData } = await supabase
-        .from("subscriptions")
-        .select("id, trajet_id, sens")
-        .eq("passager_id", user.id)
-        .eq("actif", true)
-        .in("trajet_id", eligibleTrajetIds);
-
-      for (const sub of subsData ?? []) {
-        subsByTrajetSens.set(`${sub.trajet_id}:${sub.sens}`, sub.id);
-      }
-    }
-
-    mesReservations = rawReservations.map((r) => {
-      const trajetId = r.trajets_instances?.trajet_id;
-      if (!trajetId || (r.statut !== "accepted" && r.statut !== "completed")) {
-        return r;
-      }
-      const subId = subsByTrajetSens.get(`${trajetId}:${r.sens}`);
-      return { ...r, subscription: subId ? { id: subId } : null };
-    });
   }
 
   return (

@@ -11,7 +11,6 @@ import { confirmToast } from "@/lib/confirm";
 import { AddSavedPlaceModal, SavedPlacesManager, iconEmoji } from "@/components/saved-places-manager";
 import { NotificationSoundToggle } from "@/components/notification-sound-toggle";
 import { NotificationPreferences } from "@/components/notification-preferences";
-import { MesAbonnements } from "@/components/mes-abonnements";
 import { geocodeAddress } from "@/lib/mapbox";
 import { humanizeApiError } from "@/lib/errors";
 import { UserBadges } from "@/components/user-badges";
@@ -263,8 +262,6 @@ export function ProfilForm({ profile, email }: { profile: Profile; email: string
       </button>
 
       <SavedPlacesSection userId={profile.id} />
-
-      <MesAbonnements userId={profile.id} />
 
       <NotificationSoundToggle />
 
