@@ -10,8 +10,9 @@ import { Map } from "@/components/map";
 import { getDrivingRoute, type GeocodeResult, type RouteResult } from "@/lib/mapbox";
 import { nextOccurrences, nextOccurrencesMulti, occurrencesFromRange, formatDateShort, toDateString, formatProgramme } from "@/lib/dates";
 import { addMinutes } from "@/lib/time";
-import { notify } from "@/lib/notify";
-import { confirmToast } from "@/lib/confirm";
+import { annulerTrajet, messageErreurAnnulation, modifierHoraire } from "@/lib/annulation-client";
+import { aujourdhuiParis } from "@/lib/annulation";
+import { MotifAnnulationModal, type ChoixMotif } from "@/components/motif-annulation-modal";
 
 type Sens = "aller" | "retour" | "aller_retour";
 
@@ -68,6 +69,9 @@ export function EditTrajetForm({
   const [places, setPlaces] = useState(trajet.places_total);
   const [rayon, setRayon] = useState(trajet.rayon_detour_km);
   const [heureDepart, setHeureDepart] = useState(trajet.heure_depart.slice(0, 5));
+  const [motifModal, setMotifModal] = useState<{ reservations: number; dates: number } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!adresse) {
@@ -130,13 +134,12 @@ export function EditTrajetForm({
       return;
     }
 
+    // Seules les dates à venir annulent des réservations (prévenues) ; une
+    // date passée décochée est seulement retirée.
+    const today = aujourdhuiParis();
     const toRemove = instances.filter(
-      (i) => !datesSelected.has(i.date.slice(0, 10)),
+      (i) => !datesSelected.has(i.date.slice(0, 10)) && i.date.slice(0, 10) >= today,
     );
-    const toAdd = Array.from(datesSelected).filter(
-      (ds) => !instances.some((i) => i.date.slice(0, 10) === ds),
-    );
-
     const removedIds = new Set(toRemove.map((i) => i.id));
     const reservationsToCancel = reservations.filter(
       (r) =>
@@ -144,21 +147,51 @@ export function EditTrajetForm({
         (r.statut === "pending" || r.statut === "accepted"),
     );
 
+    // Des passagers perdent leur date : motif obligatoire (modale), puis
+    // enregistrement via saveTrajet. Sinon on enregistre directement.
     if (reservationsToCancel.length > 0) {
-      const ok = await confirmToast(
-        `${reservationsToCancel.length} réservation(s) sur ${toRemove.length} date(s) seront annulée(s). Continuer ?`,
-        { destructive: true, confirmLabel: "Continuer" },
-      );
-      if (!ok) return;
+      setMotifModal({ reservations: reservationsToCancel.length, dates: toRemove.length });
+      return;
     }
+    await saveTrajet(null);
+  }
+
+  async function saveTrajet(choix: ChoixMotif | null) {
+    const today = aujourdhuiParis();
+    const decochees = instances.filter((i) => !datesSelected.has(i.date.slice(0, 10)));
+    const toRemove = decochees.filter((i) => i.date.slice(0, 10) >= today);
+    const pastRemoved = decochees.filter((i) => i.date.slice(0, 10) < today);
+    const toAdd = Array.from(datesSelected).filter(
+      (ds) => !instances.some((i) => i.date.slice(0, 10) === ds),
+    );
+    const removedIds = new Set(toRemove.map((i) => i.id));
+    const aDesPassagers = reservations.some(
+      (r) =>
+        removedIds.has(r.trajet_instance_id) &&
+        (r.statut === "pending" || r.statut === "accepted"),
+    );
+
+    // Les étapes ne sont pas atomiques entre elles : après une première
+    // écriture réussie, un échec rafraîchit la page pour ne pas rejouer sur
+    // un état périmé.
+    let ecritureFaite = false;
+    const echec = (message: string) => {
+      setLoading(false);
+      setMotifModal(null);
+      toast.error(
+        ecritureFaite ? `${message} Une partie des modifications a été enregistrée.` : message,
+      );
+      if (ecritureFaite) router.refresh();
+    };
 
     setLoading(true);
 
+    // L'heure de départ passe par le serveur : il relit l'ancienne heure et
+    // prévient les passagers des dates à venir (in-app + push + e-mail).
     const trajetUpdate: {
       sens: Sens;
       places_total: number;
       rayon_detour_km: number;
-      heure_depart: string;
       depart_adresse?: string;
       depart_position?: string;
       trajet_ligne?: string;
@@ -166,7 +199,6 @@ export function EditTrajetForm({
       sens,
       places_total: places,
       rayon_detour_km: rayon,
-      heure_depart: heureDepart,
     };
     if (editingAdresse && adresse) {
       trajetUpdate.depart_adresse = adresse.address;
@@ -185,42 +217,56 @@ export function EditTrajetForm({
       .eq("id", trajet.id);
 
     if (updErr) {
-      setLoading(false);
-      toast.error(updErr.message);
+      echec(updErr.message);
       return;
     }
+    ecritureFaite = true;
 
-    if (reservationsToCancel.length > 0) {
-      const ids = reservationsToCancel.map((r) => r.id);
-      const { error: resErr } = await supabase
-        .from("reservations")
-        .update({
-          statut: "cancelled",
-          cancelled_le: new Date().toISOString(),
-        } as never)
-        .in("id", ids);
-      if (resErr) {
-        setLoading(false);
-        toast.error(resErr.message);
+    if (toRemove.length > 0 && aDesPassagers) {
+      if (!choix) {
+        echec("Choisis un motif d'annulation.");
         return;
       }
-      await Promise.all(
-        reservationsToCancel.map((r) => notify("trajet_date_cancelled", r.id)),
+      // Annulation atomique côté serveur : dates + réservations + motif,
+      // passagers prévenus.
+      const res = await annulerTrajet(
+        trajet.id,
+        choix,
+        toRemove.map((i) => i.id),
       );
+      if (!res.ok) {
+        echec(messageErreurAnnulation(res.error));
+        return;
+      }
     }
 
-    if (toRemove.length > 0) {
+    // Dates sans passager à prévenir (à venir sans réservation, ou passées) :
+    // simple retrait, comme avant.
+    const retraitsDirects = [...(aDesPassagers ? [] : toRemove), ...pastRemoved];
+    if (retraitsDirects.length > 0) {
       const { error: instCancelErr } = await supabase
         .from("trajets_instances")
         .update({ annule_par_conducteur: true } as never)
         .in(
           "id",
-          toRemove.map((i) => i.id),
+          retraitsDirects.map((i) => i.id),
         );
       if (instCancelErr) {
-        setLoading(false);
-        toast.error(instCancelErr.message);
+        echec(instCancelErr.message);
         return;
+      }
+    }
+
+    // Après les annulations : seuls les passagers des dates conservées
+    // reçoivent l'avis de nouvel horaire.
+    if (heureDepart !== trajet.heure_depart.slice(0, 5)) {
+      const res = await modifierHoraire(trajet.id, heureDepart);
+      if (!res.ok) {
+        echec(messageErreurAnnulation(res.error));
+        return;
+      }
+      if (res.count > 0) {
+        toast.message(`${res.count} passager(s) prévenu(s) du nouvel horaire`);
       }
     }
 
@@ -229,13 +275,13 @@ export function EditTrajetForm({
         .from("trajets_instances")
         .insert(toAdd.map((d) => ({ trajet_id: trajet.id, date: d })));
       if (addErr) {
-        setLoading(false);
-        toast.error(addErr.message);
+        echec(addErr.message);
         return;
       }
     }
 
     setLoading(false);
+    setMotifModal(null);
     toast.success("Trajet mis à jour");
     router.push("/dashboard");
     router.refresh();
@@ -259,6 +305,7 @@ export function EditTrajetForm({
   }
 
   return (
+    <>
     <form onSubmit={onSubmit} className="space-y-6">
       <Section title="Point de départ">
         {!editingAdresse ? (
@@ -486,6 +533,22 @@ export function EditTrajetForm({
         Enregistrer les modifications
       </button>
     </form>
+
+      <MotifAnnulationModal
+        open={motifModal !== null}
+        role="conducteur"
+        titre="Retirer des dates avec des passagers ?"
+        description={
+          motifModal
+            ? `${motifModal.reservations} réservation(s) sur ${motifModal.dates} date(s) seront annulée(s). Les passagers seront prévenus avec ton motif.`
+            : undefined
+        }
+        confirmLabel="Annuler ces dates"
+        loading={loading}
+        onConfirm={(c) => void saveTrajet(c)}
+        onClose={() => setMotifModal(null)}
+      />
+    </>
   );
 }
 

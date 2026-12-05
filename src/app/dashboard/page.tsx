@@ -65,7 +65,8 @@ export default async function DashboardPage() {
         trajets_instances (
           id, date, annule_par_conducteur,
           reservations (
-            id, statut, sens, pickup_adresse, demande_le, passager_id
+            id, statut, sens, pickup_adresse, demande_le, passager_id,
+            annulee_par, motif_annulation, motif_annulation_detail
           )
         )
       `,
@@ -247,6 +248,7 @@ export default async function DashboardPage() {
       .select(
         `
         id, statut, sens, pickup_adresse, demande_le,
+        annulee_par, motif_annulation, motif_annulation_detail,
         trajets_instances!inner (
           id,
           date,

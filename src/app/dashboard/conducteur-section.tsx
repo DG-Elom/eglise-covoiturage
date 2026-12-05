@@ -28,6 +28,9 @@ import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/avatar";
 import { defaultNavApp, buildNavUrl } from "@/lib/navigation";
 import { notify } from "@/lib/notify";
+import { annulerTrajet, messageErreurAnnulation } from "@/lib/annulation-client";
+import { resumeMotif } from "@/lib/annulation";
+import { MotifAnnulationModal, type ChoixMotif } from "@/components/motif-annulation-modal";
 
 import { confirmToast } from "@/lib/confirm";
 import { humanizeApiError } from "@/lib/errors";
@@ -81,6 +84,9 @@ export type ConducteurTrajet = {
       sens: "aller" | "retour";
       pickup_adresse: string;
       demande_le: string;
+      annulee_par?: "passager" | "conducteur" | null;
+      motif_annulation?: string | null;
+      motif_annulation_detail?: string | null;
       passager: {
         id: string;
         prenom: string;
@@ -142,6 +148,7 @@ function TrajetCard({
 }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [repeating, setRepeating] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
   const instances = [...trajet.trajets_instances]
@@ -158,54 +165,27 @@ function TrajetCard({
   // peuvent avoir été annulées.
   const futureInstancesCount = instances.filter((i) => i.date >= today).length;
 
-  async function deleteTrajet() {
-    const ok = await confirmToast(
-      "Supprimer ce trajet ? Toutes les dates futures seront annulées et les passagers prévenus.",
-      { confirmLabel: "Supprimer", destructive: true },
-    );
-    if (!ok) return;
+  const passagersAPrevenir = instances
+    .filter((i) => i.date >= today)
+    .flatMap((i) => i.reservations)
+    .filter((r) => r.statut === "pending" || r.statut === "accepted").length;
+
+  // Annulation de tout le trajet : dates futures annulées, trajet désactivé,
+  // passagers prévenus (in-app + push + e-mail) avec le motif, côté serveur.
+  async function deleteTrajet(choix: ChoixMotif) {
     setDeleting(true);
-    const supabase = createClient();
-
-    const futureInstances = instances.filter(
-      (i) => i.date >= new Date().toISOString().slice(0, 10),
-    );
-    const reservationsToCancel = futureInstances.flatMap((i) =>
-      i.reservations.filter((r) => r.statut === "pending" || r.statut === "accepted"),
-    );
-
-    if (reservationsToCancel.length > 0) {
-      await supabase
-        .from("reservations")
-        .update({ statut: "cancelled", cancelled_le: new Date().toISOString() } as never)
-        .in(
-          "id",
-          reservationsToCancel.map((r) => r.id),
-        );
-      for (const r of reservationsToCancel) {
-        void notify("trajet_date_cancelled", r.id);
-      }
-    }
-
-    await supabase
-      .from("trajets_instances")
-      .update({ annule_par_conducteur: true } as never)
-      .in(
-        "id",
-        futureInstances.map((i) => i.id),
-      );
-
-    const { error } = await supabase
-      .from("trajets")
-      .update({ actif: false } as never)
-      .eq("id", trajet.id);
-
+    const res = await annulerTrajet(trajet.id, choix);
     setDeleting(false);
-    if (error) {
-      toast.error(humanizeApiError(error));
+    if (!res.ok) {
+      toast.error(messageErreurAnnulation(res.error));
       return;
     }
-    toast.success("Trajet supprimé");
+    setShowDeleteModal(false);
+    toast.success(
+      res.count > 0
+        ? `Trajet supprimé, ${res.count} réservation(s) annulée(s) et passagers prévenus`
+        : "Trajet supprimé",
+    );
     router.refresh();
   }
 
@@ -285,7 +265,7 @@ function TrajetCard({
           </Link>
           <button
             type="button"
-            onClick={deleteTrajet}
+            onClick={() => setShowDeleteModal(true)}
             disabled={deleting}
             title="Supprimer ce trajet"
             className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
@@ -295,10 +275,26 @@ function TrajetCard({
         </div>
       </div>
 
+      <MotifAnnulationModal
+        open={showDeleteModal}
+        role="conducteur"
+        titre="Supprimer ce trajet ?"
+        description={
+          passagersAPrevenir > 0
+            ? `Toutes les dates à venir seront annulées. ${passagersAPrevenir} réservation(s) : les passagers seront prévenus avec ton motif.`
+            : "Toutes les dates à venir seront annulées."
+        }
+        confirmLabel="Supprimer le trajet"
+        loading={deleting}
+        onConfirm={(c) => void deleteTrajet(c)}
+        onClose={() => setShowDeleteModal(false)}
+      />
+
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {instances.map((inst) => (
           <InstanceBlock
             key={inst.id}
+            trajetId={trajet.id}
             instance={inst}
             placesTotal={trajet.places_total}
             departAdresse={trajet.depart_adresse}
@@ -335,6 +331,7 @@ function TrajetCard({
 }
 
 function InstanceBlock({
+  trajetId,
   instance,
   placesTotal,
   departAdresse,
@@ -343,6 +340,7 @@ function InstanceBlock({
   passagerRatings,
   myPrenom,
 }: {
+  trajetId: string;
   instance: ConducteurTrajet["trajets_instances"][number];
   placesTotal: number;
   departAdresse: string;
@@ -353,11 +351,16 @@ function InstanceBlock({
 }) {
   const router = useRouter();
   const [cancelling, setCancelling] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const activeReservations = instance.reservations.filter(
     (r) => r.statut === "pending" || r.statut === "accepted",
   );
   const completedReservations = instance.reservations.filter(
     (r) => r.statut === "completed",
+  );
+  // Annulations par le passager : visibles avec leur motif (trace in-app).
+  const annuleesParPassager = instance.reservations.filter(
+    (r) => r.statut === "cancelled" && r.annulee_par === "passager",
   );
   const acceptees = activeReservations.filter((r) => r.statut === "accepted").length;
   const today = new Date().toISOString().slice(0, 10);
@@ -372,44 +375,19 @@ function InstanceBlock({
   const [expanded, setExpanded] = useState(!isPast);
   const totalToShow = activeReservations.length + completedReservations.length;
 
-  async function cancelDate() {
-    const msg =
-      activeReservations.length > 0
-        ? `Annuler cette date ? ${activeReservations.length} passager(s) seront prévenus par email.`
-        : "Annuler cette date ?";
-    const ok = await confirmToast(msg, {
-      confirmLabel: "Annuler la date",
-      cancelLabel: "Retour",
-      destructive: true,
-    });
-    if (!ok) return;
+  // Annulation d'une date : motif obligatoire, passagers prévenus côté serveur.
+  async function cancelDate(choix: ChoixMotif) {
     setCancelling(true);
-    const supabase = createClient();
-
-    if (activeReservations.length > 0) {
-      await supabase
-        .from("reservations")
-        .update({ statut: "cancelled", cancelled_le: new Date().toISOString() } as never)
-        .in(
-          "id",
-          activeReservations.map((r) => r.id),
-        );
-      for (const r of activeReservations) {
-        void notify("trajet_date_cancelled", r.id);
-      }
-    }
-
-    const { error } = await supabase
-      .from("trajets_instances")
-      .update({ annule_par_conducteur: true } as never)
-      .eq("id", instance.id);
-
+    const res = await annulerTrajet(trajetId, choix, [instance.id]);
     setCancelling(false);
-    if (error) {
-      toast.error(humanizeApiError(error));
+    if (!res.ok) {
+      toast.error(messageErreurAnnulation(res.error));
       return;
     }
-    toast.success("Date annulée");
+    setShowCancelModal(false);
+    toast.success(
+      res.count > 0 ? `Date annulée, ${res.count} passager(s) prévenu(s)` : "Date annulée",
+    );
     router.refresh();
   }
 
@@ -450,7 +428,7 @@ function InstanceBlock({
           {!isPast && (
             <button
               type="button"
-              onClick={cancelDate}
+              onClick={() => setShowCancelModal(true)}
               disabled={cancelling}
               title="Annuler cette date"
               className="inline-flex size-6 items-center justify-center rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
@@ -460,6 +438,21 @@ function InstanceBlock({
           )}
         </div>
       </div>
+
+      <MotifAnnulationModal
+        open={showCancelModal}
+        role="conducteur"
+        titre={`Annuler le ${dateLabel} ?`}
+        description={
+          activeReservations.length > 0
+            ? `${activeReservations.length} passager(s) seront prévenus avec ton motif.`
+            : "Aucun passager inscrit pour cette date."
+        }
+        confirmLabel="Annuler la date"
+        loading={cancelling}
+        onConfirm={(c) => void cancelDate(c)}
+        onClose={() => setShowCancelModal(false)}
+      />
 
       {(!isPast || expanded) && (
         <>
@@ -503,6 +496,32 @@ function InstanceBlock({
                   myPrenom={myPrenom}
                 />
               ))}
+            </ul>
+          )}
+
+          {!isPast && annuleesParPassager.length > 0 && (
+            <ul className="mt-2 space-y-1">
+              {annuleesParPassager.map((r) => {
+                const motif = resumeMotif(r.motif_annulation, r.motif_annulation_detail);
+                return (
+                  <li
+                    key={r.id}
+                    className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500 dark:text-slate-400"
+                  >
+                    <span className="line-through">{r.passager?.prenom ?? "Un passager"}</span>
+                    <span>
+                      a annulé{motif ? ` · ${motif}` : ""}
+                    </span>
+                    <Link
+                      href={`/messages/${r.id}`}
+                      className="inline-flex items-center gap-1 text-slate-600 underline-offset-2 hover:underline dark:text-slate-300"
+                    >
+                      <MessageCircle className="size-3" />
+                      Message
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </>

@@ -174,10 +174,17 @@ export type Database = {
           date: string;
           annule_par_conducteur: boolean;
           motif_annulation: string | null;
+          motif_annulation_detail: string | null;
+          annulee_le: string | null;
           created_at: string;
         };
         Insert: { trajet_id: string; date: string; annule_par_conducteur?: boolean };
-        Update: Partial<{ annule_par_conducteur: boolean; motif_annulation: string | null }>;
+        Update: Partial<{
+          annule_par_conducteur: boolean;
+          motif_annulation: string | null;
+          motif_annulation_detail: string | null;
+          annulee_le: string | null;
+        }>;
         Relationships: [];
       };
       bug_reports: {
@@ -275,6 +282,9 @@ export type Database = {
           demande_le: string;
           traitee_le: string | null;
           cancelled_le: string | null;
+          annulee_par: "passager" | "conducteur" | null;
+          motif_annulation: string | null;
+          motif_annulation_detail: string | null;
         };
         Insert: {
           passager_id: string;
@@ -307,6 +317,9 @@ export type Database = {
           demande_le: string;
           traitee_le: string | null;
           cancelled_le: string | null;
+          annulee_par: "passager" | "conducteur" | null;
+          motif_annulation: string | null;
+          motif_annulation_detail: string | null;
         }>;
         Relationships: [];
       };
@@ -665,6 +678,22 @@ export type Database = {
       trajet_detour_moyen_km: {
         Args: { p_trajet_id: string };
         Returns: number | null;
+      };
+      annuler_reservation_passager: {
+        Args: { p_reservation_id: string; p_motif?: string | null; p_detail?: string | null };
+        Returns: { reservation_id: string; destinataire_id: string }[];
+      };
+      annuler_dates_conducteur: {
+        Args: { p_instance_ids: string[]; p_motif: string; p_detail?: string | null };
+        Returns: { reservation_id: string; destinataire_id: string }[];
+      };
+      annuler_trajet_conducteur: {
+        Args: { p_trajet_id: string; p_motif: string; p_detail?: string | null };
+        Returns: { reservation_id: string; destinataire_id: string }[];
+      };
+      modifier_horaire_trajet: {
+        Args: { p_trajet_id: string; p_heure: string };
+        Returns: { reservation_id: string; destinataire_id: string; ancienne_heure: string }[];
       };
     };
   };

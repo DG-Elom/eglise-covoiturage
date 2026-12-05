@@ -20,7 +20,7 @@ const KINDS: KindConfig[] = [
   { kind: "imminent_departure", label: "Rappel 15 min avant le départ" },
   { kind: "new_request", label: "Nouvelle demande de réservation" },
   { kind: "decision", label: "Réponse à ma demande (acceptée/refusée)" },
-  { kind: "trajet_cancelled", label: "Trajet annulé par le conducteur" },
+  { kind: "trajet_cancelled", label: "Trajet annulé ou horaire modifié (conducteur ou passager)" },
   { kind: "new_message", label: "Nouveau message de chat" },
   { kind: "thanks_received", label: "Mot de remerciement reçu" },
   { kind: "weekly_summary_admin", label: "Résumé hebdomadaire (admin)", adminOnly: true },
