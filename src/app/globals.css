@@ -2,14 +2,118 @@
 
 @variant dark (&:where(.dark, .dark *));
 
-@theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/*
+ * Design tokens ICC Covoit.
+ * Palette : émeraude (action), crème (fonds), ardoise (texte),
+ * corail (attente, chaleur), or doux (célébration).
+ * Les variantes « -texte » sont celles à utiliser pour du texte sur fond
+ * crème ou blanc (contraste WCAG AA ≥ 4.5:1) ; les teintes vives servent
+ * aux fonds, pastilles, bordures et icônes.
+ */
+@theme {
+  /* Émeraude — action principale */
+  --color-emeraude-50: #ecfdf5;
+  --color-emeraude-100: #d1fae5;
+  --color-emeraude-200: #a7f3d0;
+  --color-emeraude-300: #6ee7b7;
+  --color-emeraude-400: #34d399;
+  --color-emeraude-500: #10b981;
+  --color-emeraude: #059669;
+  --color-emeraude-600: #059669;
+  --color-emeraude-700: #047857;
+  --color-emeraude-800: #065f46;
+  --color-emeraude-900: #064e3b;
+  --color-emeraude-texte: #047857;
+
+  /* Crème — fonds */
+  --color-creme: #fff8ec;
+  --color-creme-50: #fffcf6;
+  --color-creme-100: #fff8ec;
+  --color-creme-200: #f8ecd6;
+  --color-creme-300: #eedcbc;
+
+  /* Ardoise — texte */
+  --color-ardoise: #0f172a;
+  --color-ardoise-doux: #334155;
+  --color-ardoise-pale: #475569;
+
+  /* Corail — attente, chaleur */
+  --color-corail-50: #fff1ee;
+  --color-corail-100: #ffe0d9;
+  --color-corail-200: #fdc1b5;
+  --color-corail: #f97362;
+  --color-corail-600: #e5533f;
+  --color-corail-texte: #b23a28;
+
+  /* Or doux — célébration, remerciements */
+  --color-or-50: #fef9e8;
+  --color-or-100: #fdf0c4;
+  --color-or: #f2c14e;
+  --color-or-600: #d9a21f;
+  --color-or-texte: #855d00;
+
+  /* États sémantiques (fond / texte / bordure) */
+  --color-succes: #059669;
+  --color-succes-fond: #ecfdf5;
+  --color-succes-texte: #047857;
+  --color-attente: #f97362;
+  --color-attente-fond: #fff1ee;
+  --color-attente-texte: #b23a28;
+  --color-erreur: #dc2626;
+  --color-erreur-fond: #fef2f2;
+  --color-erreur-texte: #b91c1c;
+  --color-complet: #475569;
+  --color-complet-fond: #f1f5f9;
+  --color-complet-texte: #334155;
+
+  /* Rayons */
+  --radius-carte: 1.25rem;
+  --radius-bouton: 0.875rem;
+  --radius-pastille: 9999px;
+
+  /* Ombres douces, teintées ardoise */
+  --shadow-douce: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 8px rgb(15 23 42 / 0.06);
+  --shadow-carte: 0 1px 3px rgb(15 23 42 / 0.05), 0 8px 24px -8px rgb(15 23 42 / 0.12);
+  --shadow-flottante: 0 12px 32px -8px rgb(15 23 42 / 0.22);
 }
 
-body {
-  font-family: var(--font-sans), system-ui, sans-serif;
-  min-height: 100svh;
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* Styles de base en couche « base » : les utilitaires Tailwind les surchargent. */
+@layer base {
+  html {
+    /* 16 px de base : ne jamais descendre sous la taille choisie par le navigateur */
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    min-height: 100svh;
+    background-color: var(--color-creme);
+    color: var(--color-ardoise);
+  }
+
+  ::selection {
+    background-color: var(--color-emeraude-200);
+    color: var(--color-ardoise);
+  }
+
+  /* Focus visible et cohérent sur tous les éléments interactifs */
+  :focus-visible {
+    outline: 3px solid var(--color-emeraude);
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible {
+    outline-color: var(--color-emeraude-400);
+  }
 }
 
 *,
@@ -23,4 +127,15 @@ button,
 [role="button"] {
   transition-property: color, background-color, border-color, opacity, box-shadow, transform;
   transition-duration: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
