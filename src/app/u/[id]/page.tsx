@@ -31,13 +31,16 @@ export default async function PublicProfilePage({ params }: Props) {
   const supabase = await createClient();
   const { isAdmin } = await getViewer();
 
-  const { data: profile } = await supabase
-    .from("profiles")
+  // Vue publique : prénom, initiale du nom, photo, rôle, bio (v48). Le nom
+  // complet et les coordonnées ne sont lus que pour l'admin, plus bas.
+  const { data: profilPublic } = await supabase
+    .from("profiles_public")
     .select("id, prenom, nom, photo_url, role, bio")
     .eq("id", id)
     .maybeSingle();
 
-  if (!profile) notFound();
+  if (!profilPublic) notFound();
+  let profile = profilPublic;
 
   // Données réservées à l'admin : contact, modération, ancienneté, véhicule, activité.
   let adminData:
@@ -64,7 +67,7 @@ export default async function PublicProfilePage({ params }: Props) {
         supabase
           .from("profiles")
           .select(
-            "telephone, created_at, suspended, suspended_reason, is_admin, voiture_modele, voiture_couleur, voiture_plaque",
+            "nom, telephone, created_at, suspended, suspended_reason, is_admin, voiture_modele, voiture_couleur, voiture_plaque",
           )
           .eq("id", id)
           .maybeSingle(),
@@ -79,6 +82,7 @@ export default async function PublicProfilePage({ params }: Props) {
       ]);
 
     if (full) {
+      profile = { ...profilPublic, nom: full.nom };
       adminData = {
         telephone: full.telephone,
         created_at: full.created_at,
@@ -107,7 +111,7 @@ export default async function PublicProfilePage({ params }: Props) {
   const auteurMap = new Map<string, { prenom: string; photo_url: string | null }>();
   if (auteurIds.length > 0) {
     const { data: auteurs } = await supabase
-      .from("profiles")
+      .from("profiles_public")
       .select("id, prenom, photo_url")
       .in("id", auteurIds);
 

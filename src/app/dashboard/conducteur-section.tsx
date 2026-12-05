@@ -85,7 +85,8 @@ export type ConducteurTrajet = {
         id: string;
         prenom: string;
         nom: string;
-        telephone: string;
+        /** Null hors lien actif (RLS v48). */
+        telephone: string | null;
         photo_url: string | null;
       } | null;
     }>;
@@ -688,22 +689,26 @@ function ReservationRow({
 
       {reservation.statut === "accepted" && (
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
-          <a
-            href={`tel:${passager.telephone}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            <Phone className="size-3" />
-            {passager.telephone}
-          </a>
-          <a
-            href={`sms:${passager.telephone}?body=${encodeURIComponent(
-              `Bonjour ${passager.prenom}, c'est ${myPrenom} pour notre covoiturage ICC Metz 🚗`,
-            )}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            <MessageSquareText className="size-3" />
-            SMS
-          </a>
+          {passager.telephone && (
+            <>
+              <a
+                href={`tel:${passager.telephone}`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                <Phone className="size-3" />
+                {passager.telephone}
+              </a>
+              <a
+                href={`sms:${passager.telephone}?body=${encodeURIComponent(
+                  `Bonjour ${passager.prenom}, c'est ${myPrenom} pour notre covoiturage ICC Metz 🚗`,
+                )}`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                <MessageSquareText className="size-3" />
+                SMS
+              </a>
+            </>
+          )}
           <Link
             href={`/messages/${reservation.id}`}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"

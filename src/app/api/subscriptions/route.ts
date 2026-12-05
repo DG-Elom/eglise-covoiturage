@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { parseSubscriptionBody } from "./_logic";
+import { chargerIdentites } from "@/lib/profils-publics";
 
 export async function GET() {
   const supabase = await createClient();
@@ -16,8 +17,7 @@ export async function GET() {
     .select(
       `id, trajet_id, sens, pickup_adresse, actif, created_at,
        trajet:trajets!inner (
-         heure_depart, depart_adresse,
-         conducteur:profiles!trajets_conducteur_id_fkey (prenom, nom, photo_url),
+         heure_depart, depart_adresse, conducteur_id,
          culte:cultes!inner (libelle, jour_semaine, jours_semaine, date_debut, date_fin)
        )`,
     )
@@ -29,7 +29,30 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json(data ?? []);
+  // Conducteur : identité publique (prénom, initiale, photo), même forme qu'avant.
+  type SubBrute = { trajet: ({ conducteur_id: string } & Record<string, unknown>) | null } & Record<
+    string,
+    unknown
+  >;
+  const brutes = (data ?? []) as unknown as SubBrute[];
+  const identites = await chargerIdentites(
+    supabase,
+    brutes.map((s) => s.trajet?.conducteur_id),
+  );
+  const out = brutes.map((s) => {
+    if (!s.trajet) return s;
+    const { conducteur_id, ...trajet } = s.trajet;
+    const p = identites.get(conducteur_id);
+    return {
+      ...s,
+      trajet: {
+        ...trajet,
+        conducteur: p ? { prenom: p.prenom, nom: p.nom, photo_url: p.photo_url } : null,
+      },
+    };
+  });
+
+  return NextResponse.json(out);
 }
 
 export async function POST(req: Request) {

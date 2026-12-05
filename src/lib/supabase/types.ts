@@ -25,6 +25,7 @@ export type Database = {
           available_until: string | null;
           emergency_contact_name: string | null;
           emergency_contact_phone: string | null;
+          statut_compte: "en_attente" | "valide";
           created_at: string;
           updated_at: string;
         };
@@ -48,6 +49,7 @@ export type Database = {
           available_until?: string | null;
           emergency_contact_name?: string | null;
           emergency_contact_phone?: string | null;
+          statut_compte?: "en_attente" | "valide";
         };
         Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
         Relationships: [];
@@ -572,6 +574,37 @@ export type Database = {
       };
     };
     Views: {
+      // Champs non sensibles ; `nom` = initiale (« D. »). Comptes validés seulement (v48).
+      profiles_public: {
+        Row: {
+          id: string;
+          prenom: string;
+          nom: string;
+          photo_url: string | null;
+          role: "conducteur" | "passager" | "les_deux";
+          bio: string | null;
+          voiture_modele: string | null;
+          voiture_couleur: string | null;
+          voiture_photo_url: string | null;
+          available_now: boolean;
+          available_until: string | null;
+          suspended: boolean;
+          created_at: string;
+        };
+        Relationships: [];
+      };
+      // Coordonnées : soi, admin, membre lié par une réservation active (v48).
+      profiles_contacts: {
+        Row: {
+          id: string;
+          prenom: string;
+          nom: string;
+          photo_url: string | null;
+          telephone: string;
+          voiture_plaque: string | null;
+        };
+        Relationships: [];
+      };
       user_stats: {
         Row: {
           user_id: string;
@@ -620,6 +653,14 @@ export type Database = {
           score: number;
           dans_zone: boolean;
         }[];
+      };
+      compte_valide: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      membre_lie: {
+        Args: { p_cible: string };
+        Returns: boolean;
       };
       trajet_detour_moyen_km: {
         Args: { p_trajet_id: string };

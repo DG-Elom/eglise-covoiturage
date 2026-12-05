@@ -59,7 +59,7 @@ export async function GET() {
   const userIds = scored.map((r) => r.user_id);
 
   const { data: profiles, error: profError } = await supabase
-    .from("profiles")
+    .from("profiles_public")
     .select("id, prenom, nom, photo_url")
     .in("id", userIds);
 

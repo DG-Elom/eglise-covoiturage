@@ -62,7 +62,8 @@ export type PassagerReservation = {
         id: string;
         prenom: string;
         nom: string;
-        telephone: string;
+        /** Null tant que la demande n'est pas acceptée (RLS v48). */
+        telephone: string | null;
         voiture_modele: string | null;
         voiture_couleur: string | null;
         voiture_photo_url: string | null;
@@ -218,22 +219,26 @@ function ReservationCard({
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <a
-                href={`tel:${conducteur.telephone}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
-              >
-                <Phone className="size-3" />
-                {conducteur.telephone}
-              </a>
-              <a
-                href={`sms:${conducteur.telephone}?body=${encodeURIComponent(
-                  `Bonjour ${conducteur.prenom}, c'est ${myPrenom} pour notre covoiturage ICC Metz 🚗`,
-                )}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
-              >
-                <MessageSquareText className="size-3" />
-                SMS
-              </a>
+              {conducteur.telephone && (
+                <>
+                  <a
+                    href={`tel:${conducteur.telephone}`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
+                  >
+                    <Phone className="size-3" />
+                    {conducteur.telephone}
+                  </a>
+                  <a
+                    href={`sms:${conducteur.telephone}?body=${encodeURIComponent(
+                      `Bonjour ${conducteur.prenom}, c'est ${myPrenom} pour notre covoiturage ICC Metz 🚗`,
+                    )}`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
+                  >
+                    <MessageSquareText className="size-3" />
+                    SMS
+                  </a>
+                </>
+              )}
               <Link
                 href={`/messages/${reservation.id}`}
                 className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"

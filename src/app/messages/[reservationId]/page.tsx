@@ -5,6 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { ProfileLink } from "@/components/profile-link";
 import { Calendar } from "lucide-react";
 import { ChatView, type ChatMessage } from "./chat-view";
+import { chargerProfilsAffiches } from "@/lib/profils-publics";
 
 type Props = { params: Promise<{ reservationId: string }> };
 
@@ -41,9 +42,6 @@ export default async function MessagesPage({ params }: Props) {
            conducteur_id,
            cultes (libelle)
          )
-       ),
-       passager:profiles!reservations_passager_id_fkey (
-         id, prenom, nom, photo_url, telephone
        )`,
     )
     .eq("id", reservationId)
@@ -62,13 +60,6 @@ export default async function MessagesPage({ params }: Props) {
         cultes: { libelle: string } | { libelle: string }[] | null;
       };
     };
-    passager: {
-      id: string;
-      prenom: string;
-      nom: string;
-      photo_url: string | null;
-      telephone: string;
-    } | null;
   };
   const r = reservation as unknown as ResShape;
 
@@ -79,23 +70,9 @@ export default async function MessagesPage({ params }: Props) {
   if (!isPassager && !isConducteur) notFound();
 
   const otherId = isPassager ? conducteurId : passagerId;
-  let otherProfile = null as null | {
-    id: string;
-    prenom: string;
-    nom: string;
-    photo_url: string | null;
-    telephone: string;
-  };
-  if (isConducteur) {
-    otherProfile = r.passager;
-  } else {
-    const { data } = await supabase
-      .from("profiles")
-      .select("id, prenom, nom, photo_url, telephone")
-      .eq("id", conducteurId)
-      .maybeSingle();
-    otherProfile = data;
-  }
+  // Identité publique ; nom complet seulement si la RLS le rend (lien actif).
+  const profils = await chargerProfilsAffiches(supabase, [otherId]);
+  const otherProfile = profils.get(otherId) ?? null;
   if (!otherProfile) notFound();
 
   const { data: msgs } = await supabase

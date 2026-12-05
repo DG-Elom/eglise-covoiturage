@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/supabase/types";
+import { redirectionStatutCompte } from "@/lib/compte-statut";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -62,14 +63,35 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && !isPublicRoute && !isOnboarding) {
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id")
+      .select("id, statut_compte, is_admin")
       .eq("id", user.id)
       .maybeSingle();
 
+    // Erreur de lecture (ex. code déployé avant la migration v48) : ne pas
+    // confondre avec « pas de profil », sinon tout le monde part en onboarding.
+    // La RLS reste la garde des données.
+    if (profileError) {
+      console.error("[middleware] lecture profil", profileError.message);
+      return response;
+    }
+
     if (!profile) {
       target.pathname = "/onboarding";
+      return NextResponse.redirect(target);
+    }
+
+    // Compte pas encore validé par un admin → écran d'attente (la RLS bloque
+    // de toute façon les données ; ceci évite des pages vides).
+    const destination = redirectionStatutCompte(
+      target.pathname,
+      profile.statut_compte,
+      profile.is_admin,
+    );
+    if (destination) {
+      target.pathname = destination;
+      target.search = "";
       return NextResponse.redirect(target);
     }
   }

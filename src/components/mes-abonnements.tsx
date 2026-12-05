@@ -5,6 +5,7 @@ import { Bell, BellOff, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/avatar";
+import { chargerIdentites } from "@/lib/profils-publics";
 import type { Database } from "@/lib/supabase/types";
 import { formatSens, formatJour, desactiverAbonnement, formatProgrammeJour } from "./mes-abonnements.utils";
 
@@ -46,27 +47,58 @@ export function MesAbonnements({ userId }: { userId: string }) {
   useEffect(() => {
     let cancelled = false;
     const supabase = createClient();
-    supabase
-      .from("subscriptions")
-      .select(
-        `id, trajet_id, sens, pickup_adresse, actif, created_at,
-         trajet:trajets!inner (
-           heure_depart, depart_adresse,
-           conducteur:profiles!trajets_conducteur_id_fkey (id, prenom, nom, photo_url),
-           culte:cultes!inner (libelle, jour_semaine, jours_semaine, date_debut, date_fin)
-         )`,
-      )
-      .eq("passager_id", userId)
-      .eq("actif", true)
-      .order("created_at", { ascending: false })
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) {
-          console.error("[mes-abonnements] load error", error);
-        }
-        setAbonnements((data ?? []) as unknown as AbonnementAvecTrajet[]);
-        setLoading(false);
-      });
+    (async () => {
+      const { data, error } = await supabase
+        .from("subscriptions")
+        .select(
+          `id, trajet_id, sens, pickup_adresse, actif, created_at,
+           trajet:trajets!inner (
+             heure_depart, depart_adresse, conducteur_id,
+             culte:cultes!inner (libelle, jour_semaine, jours_semaine, date_debut, date_fin)
+           )`,
+        )
+        .eq("passager_id", userId)
+        .eq("actif", true)
+        .order("created_at", { ascending: false });
+      if (error) {
+        console.error("[mes-abonnements] load error", error);
+      }
+      type Brute = Omit<AbonnementAvecTrajet, "trajet"> & {
+        trajet:
+          | (Omit<NonNullable<AbonnementAvecTrajet["trajet"]>, "conducteur"> & {
+              conducteur_id: string;
+            })
+          | null;
+      };
+      const brutes = (data ?? []) as unknown as Brute[];
+      // Conducteur : identité publique (prénom, initiale, photo).
+      const identites = await chargerIdentites(
+        supabase,
+        brutes.map((a) => a.trajet?.conducteur_id),
+      );
+      if (cancelled) return;
+      setAbonnements(
+        brutes.flatMap((a): AbonnementAvecTrajet[] => {
+          // trajets!inner : trajet toujours présent ; garde par sécurité.
+          if (!a.trajet) return [];
+          const { conducteur_id, ...trajet } = a.trajet;
+          const p = identites.get(conducteur_id);
+          return [
+            {
+              ...a,
+              trajet: {
+                ...trajet,
+                // Conducteur absent de la vue publique (suspendu) : libellé neutre.
+                conducteur: p
+                  ? { id: p.id, prenom: p.prenom, nom: p.nom, photo_url: p.photo_url }
+                  : { id: conducteur_id, prenom: "Conducteur", nom: "", photo_url: null },
+              },
+            },
+          ];
+        }),
+      );
+      setLoading(false);
+    })();
     return () => {
       cancelled = true;
     };

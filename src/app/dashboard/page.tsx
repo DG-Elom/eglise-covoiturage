@@ -17,6 +17,7 @@ import {
   type DemandeProcheRow,
 } from "./demandes-proches-section";
 import { TopConducteurs } from "@/components/top-conducteurs";
+import { chargerIdentites, chargerProfilsAffiches, fusionnerProfil } from "@/lib/profils-publics";
 import { distanceDepuisDepartsKm, type DepartConducteur } from "@/lib/demande-distance";
 import { extractCoords } from "@/app/api/admin/map-data/_logic";
 
@@ -64,10 +65,7 @@ export default async function DashboardPage() {
         trajets_instances (
           id, date, annule_par_conducteur,
           reservations (
-            id, statut, sens, pickup_adresse, demande_le,
-            passager:profiles!reservations_passager_id_fkey (
-              id, prenom, nom, telephone, photo_url
-            )
+            id, statut, sens, pickup_adresse, demande_le, passager_id
           )
         )
       `,
@@ -75,7 +73,41 @@ export default async function DashboardPage() {
       .eq("conducteur_id", user.id)
       .eq("actif", true)
       .gte("trajets_instances.date", past14);
-    mesTrajets = (data ?? []) as unknown as ConducteurTrajet[];
+    type ResaBrute = Omit<
+      ConducteurTrajet["trajets_instances"][number]["reservations"][number],
+      "passager"
+    > & { passager_id: string };
+    type TrajetBrut = Omit<ConducteurTrajet, "trajets_instances"> & {
+      trajets_instances: Array<
+        Omit<ConducteurTrajet["trajets_instances"][number], "reservations"> & {
+          reservations: ResaBrute[];
+        }
+      >;
+    };
+    const bruts = (data ?? []) as unknown as TrajetBrut[];
+    // Identité publique pour tous ; téléphone et nom complet seulement si la
+    // RLS les rend (demande en cours ou acceptée sur un de mes trajets).
+    const profilsPassagers = await chargerProfilsAffiches(
+      supabase,
+      bruts.flatMap((t) =>
+        (t.trajets_instances ?? []).flatMap((i) => (i.reservations ?? []).map((r) => r.passager_id)),
+      ),
+    );
+    mesTrajets = bruts.map((t) => ({
+      ...t,
+      trajets_instances: (t.trajets_instances ?? []).map((i) => ({
+        ...i,
+        reservations: (i.reservations ?? []).map(({ passager_id, ...r }) => {
+          const p = profilsPassagers.get(passager_id);
+          return {
+            ...r,
+            passager: p
+              ? { id: p.id, prenom: p.prenom, nom: p.nom, telephone: p.telephone, photo_url: p.photo_url }
+              : null,
+          };
+        }),
+      })),
+    }));
   }
 
   let alreadyRatedIdsAsConduct: string[] = [];
@@ -121,11 +153,11 @@ export default async function DashboardPage() {
 
   const [{ count: nbConducteurs }, { count: nbPassagers }] = await Promise.all([
     supabase
-      .from("profiles")
+      .from("profiles_public")
       .select("id", { count: "exact", head: true })
       .in("role", ["conducteur", "les_deux"]),
     supabase
-      .from("profiles")
+      .from("profiles_public")
       .select("id", { count: "exact", head: true })
       .in("role", ["passager", "les_deux"]),
   ]);
@@ -154,10 +186,7 @@ export default async function DashboardPage() {
       supabase
         .from("demandes_passager")
         .select(
-          `id, date, sens, pickup_adresse, pickup_position, notes, created_at,
-           passager:profiles!demandes_passager_passager_id_fkey (
-             id, prenom, nom, photo_url
-           ),
+          `id, date, sens, pickup_adresse, pickup_position, notes, created_at, passager_id,
            culte:cultes (id, libelle, heure)`,
         )
         .eq("statut", "active")
@@ -181,12 +210,24 @@ export default async function DashboardPage() {
       sens: t.sens,
       position: extractCoords(t.depart_position),
     }));
-    demandesProches = (
-      (data ?? []) as unknown as (Omit<DemandeProcheRow, "distance"> & {
-        pickup_position: unknown;
-      })[]
-    ).map(({ pickup_position, ...d }) => ({
+    const demandesBrutes = (data ?? []) as unknown as (Omit<
+      DemandeProcheRow,
+      "distance" | "passager"
+    > & {
+      pickup_position: unknown;
+      passager_id: string;
+    })[];
+    // Demandes ouvertes : aucun lien, identité publique seulement.
+    const identitesDemandeurs = await chargerIdentites(
+      supabase,
+      demandesBrutes.map((d) => d.passager_id),
+    );
+    demandesProches = demandesBrutes.map(({ pickup_position, passager_id, ...d }) => ({
       ...d,
+      passager: (() => {
+        const p = fusionnerProfil(passager_id, identitesDemandeurs);
+        return p ? { id: p.id, prenom: p.prenom, nom: p.nom, photo_url: p.photo_url } : null;
+      })(),
       distance: distanceDepuisDepartsKm(
         {
           position: extractCoords(pickup_position),
@@ -214,9 +255,7 @@ export default async function DashboardPage() {
             depart_adresse,
             heure_depart,
             cultes (libelle, heure),
-            conducteur:profiles!trajets_conducteur_id_fkey (
-              id, prenom, nom, telephone, voiture_modele, voiture_couleur, voiture_photo_url, photo_url
-            )
+            conducteur_id
           )
         )
       `,
@@ -224,7 +263,36 @@ export default async function DashboardPage() {
       .eq("passager_id", user.id)
       .gte("trajets_instances.date", today)
       .order("demande_le", { ascending: false });
-    const rawReservations = (data ?? []) as unknown as PassagerReservation[];
+    type TrajetsPass = NonNullable<
+      NonNullable<PassagerReservation["trajets_instances"]>["trajets"]
+    >;
+    type ResaPassBrute = Omit<PassagerReservation, "trajets_instances"> & {
+      trajets_instances:
+        | (Omit<NonNullable<PassagerReservation["trajets_instances"]>, "trajets"> & {
+            trajets: (Omit<TrajetsPass, "conducteur"> & { conducteur_id: string }) | null;
+          })
+        | null;
+    };
+    const resasBrutes = (data ?? []) as unknown as ResaPassBrute[];
+    // Téléphone du conducteur seulement une fois la demande acceptée (RLS).
+    const profilsConducteurs = await chargerProfilsAffiches(
+      supabase,
+      resasBrutes.map((r) => r.trajets_instances?.trajets?.conducteur_id),
+    );
+    const rawReservations: PassagerReservation[] = resasBrutes.map((r) => {
+      const ti = r.trajets_instances;
+      if (!ti) return { ...r, trajets_instances: null };
+      const tr = ti.trajets;
+      if (!tr) return { ...r, trajets_instances: { ...ti, trajets: null } };
+      const { conducteur_id, ...resteTrajet } = tr;
+      return {
+        ...r,
+        trajets_instances: {
+          ...ti,
+          trajets: { ...resteTrajet, conducteur: profilsConducteurs.get(conducteur_id) ?? null },
+        },
+      };
+    });
 
     const { data: ratings } = await supabase
       .from("trip_ratings")

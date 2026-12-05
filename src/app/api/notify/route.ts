@@ -10,6 +10,7 @@ import {
 } from "@/lib/email/templates";
 import { sendPushTo } from "@/lib/push";
 import { sendSmsTo } from "@/lib/sms/send";
+import { chargerProfilsAffiches } from "@/lib/profils-publics";
 
 type NotifyKind =
   | "reservation_created"
@@ -43,18 +44,12 @@ export async function POST(req: NextRequest) {
     .select(
       `
       id, statut, sens, pickup_adresse, passager_id,
-      passager:profiles!reservations_passager_id_fkey (
-        prenom, nom
-      ),
       trajets_instances!inner (
         date,
         trajets (
           conducteur_id,
           depart_adresse,
-          cultes (libelle, jour_semaine, jours_semaine, date_debut, date_fin, heure),
-          conducteur:profiles!trajets_conducteur_id_fkey (
-            prenom, nom, telephone, voiture_modele, voiture_couleur
-          )
+          cultes (libelle, jour_semaine, jours_semaine, date_debut, date_fin, heure)
         )
       )
     `,
@@ -79,19 +74,15 @@ export async function POST(req: NextRequest) {
         date_fin: string | null;
         heure: string;
       } | null;
-      conducteur: {
-        prenom: string;
-        nom: string;
-        telephone: string;
-        voiture_modele: string | null;
-        voiture_couleur: string | null;
-      } | null;
     } | null;
   }).trajets;
 
   const inst = r.trajets_instances as unknown as { date: string };
-  const passager = r.passager as unknown as { prenom: string; nom: string } | null;
-  const conducteur = trajet?.conducteur ?? null;
+  // Identité publique pour les deux parties ; nom complet / téléphone seulement
+  // si la RLS les rend (soi-même ou lien actif, cf. v48).
+  const profils = await chargerProfilsAffiches(supabase, [r.passager_id, trajet?.conducteur_id]);
+  const passager = profils.get(r.passager_id) ?? null;
+  const conducteur = trajet ? (profils.get(trajet.conducteur_id) ?? null) : null;
   const culte = trajet?.cultes ?? null;
 
   if (!trajet || !passager || !conducteur || !culte) {
@@ -117,7 +108,7 @@ export async function POST(req: NextRequest) {
   // Get email of the recipient via auth.users via a server-side query
   const recipientId = body.kind === "reservation_created" ? trajet.conducteur_id : r.passager_id;
   const { data: recipientUser } = await supabase
-    .from("profiles")
+    .from("profiles_public")
     .select("id")
     .eq("id", recipientId)
     .single();
@@ -154,7 +145,7 @@ export async function POST(req: NextRequest) {
     passagerNom: passager.nom,
     conducteurPrenom: conducteur.prenom,
     conducteurNom: conducteur.nom,
-    conducteurTelephone: conducteur.telephone,
+    conducteurTelephone: conducteur.telephone ?? undefined,
     voitureModele: conducteur.voiture_modele,
     voitureCouleur: conducteur.voiture_couleur,
     programmeLibelle: `${culte.libelle} (${formatProgramme({

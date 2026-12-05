@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
+import { chargerIdentites } from "@/lib/profils-publics";
 import {
   CalendrierView,
   type CalendrierConducteurTrajet,
@@ -70,7 +71,7 @@ export default async function CalendrierPage() {
           trajets (
             depart_adresse, heure_depart,
             cultes (libelle, heure),
-            conducteur:profiles!trajets_conducteur_id_fkey ( prenom )
+            conducteur_id
           )
         )
       `,
@@ -78,7 +79,27 @@ export default async function CalendrierPage() {
       .eq("passager_id", user.id)
       .gte("trajets_instances.date", startStr)
       .lte("trajets_instances.date", endStr);
-    mesReservations = (data ?? []) as unknown as CalendrierPassagerReservation[];
+    type ResaCal = {
+      trajets_instances: { trajets: { conducteur_id?: string } | null } | null;
+    };
+    const brutes = (data ?? []) as unknown as ResaCal[];
+    // Prénom du conducteur via la vue publique (pas de lien requis).
+    const identites = await chargerIdentites(
+      supabase,
+      brutes.map((r) => r.trajets_instances?.trajets?.conducteur_id),
+    );
+    mesReservations = brutes.map((r) => {
+      const tr = r.trajets_instances?.trajets;
+      if (!r.trajets_instances || !tr) return r;
+      const p = tr.conducteur_id ? identites.get(tr.conducteur_id) : undefined;
+      return {
+        ...r,
+        trajets_instances: {
+          ...r.trajets_instances,
+          trajets: { ...tr, conducteur: p ? { prenom: p.prenom } : null },
+        },
+      };
+    }) as unknown as CalendrierPassagerReservation[];
   }
 
   return (
