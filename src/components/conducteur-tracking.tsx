@@ -42,7 +42,9 @@ export function ConducteurTracking({
     setStarting(true);
     const supabase = createClient();
     const channel = supabase.channel(`trajet-${trajetInstanceId}`, {
-      config: { broadcast: { self: false } },
+      // Canal privé : seuls le conducteur et ses passagers acceptés y accèdent
+      // (politiques realtime.messages, migration v49).
+      config: { private: true, broadcast: { self: false } },
     });
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") {
