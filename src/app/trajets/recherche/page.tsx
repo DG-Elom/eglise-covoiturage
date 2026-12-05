@@ -89,16 +89,16 @@ export default async function RecherchePage({
         isAdmin={!!profile.is_admin}
       />
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-800/40 dark:bg-emerald-950/20">
-          <Search className="mt-0.5 size-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
-          <div className="text-sm">
-            <p className="font-medium text-emerald-900 dark:text-emerald-100">
+        <div className="mb-5 flex items-start gap-3 rounded-carte border border-emeraude-200 bg-emeraude-50 p-4 dark:border-emerald-800/40 dark:bg-emerald-950/20">
+          <Search className="mt-0.5 size-5 shrink-0 text-emeraude-700 dark:text-emerald-400" aria-hidden="true" />
+          <div className="text-base">
+            <p className="font-semibold text-emeraude-900 dark:text-emerald-100">
               {trajetsDisponiblesCount ?? 0} trajet
               {(trajetsDisponiblesCount ?? 0) > 1 ? "s" : ""} proposé
               {(trajetsDisponiblesCount ?? 0) > 1 ? "s" : ""} à venir
             </p>
-            <p className="mt-0.5 text-emerald-800/80 dark:text-emerald-200/80">
-              Saisis ton adresse et le culte concerné pour voir uniquement les
+            <p className="mt-0.5 text-sm text-emeraude-800 dark:text-emerald-200/80">
+              Choisis ton culte, la date et ton adresse : on te montre les
               conducteurs qui passent près de chez toi.
             </p>
           </div>

@@ -9,9 +9,22 @@ type Props = {
   value: GeocodeResult | null;
   onChange: (r: GeocodeResult | null) => void;
   placeholder?: string;
+  /** Relie le champ à un <label htmlFor>. */
+  id?: string;
+  /** Nom accessible quand aucun <label> visible n'est relié. */
+  ariaLabel?: string;
+  /** Texte d'aide relié au champ. */
+  ariaDescribedBy?: string;
 };
 
-export function AddressAutocomplete({ value, onChange, placeholder }: Props) {
+export function AddressAutocomplete({
+  value,
+  onChange,
+  placeholder,
+  id,
+  ariaLabel,
+  ariaDescribedBy,
+}: Props) {
   const [query, setQuery] = useState(value?.address ?? "");
   const [results, setResults] = useState<GeocodeResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -90,9 +103,17 @@ export function AddressAutocomplete({ value, onChange, placeholder }: Props) {
   return (
     <div ref={wrapRef} className="relative">
       <div className="relative">
-        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none dark:text-slate-500" />
+        <MapPin
+          aria-hidden="true"
+          className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none dark:text-slate-500"
+        />
         <input
+          id={id}
           type="text"
+          // L'adresse doit venir de la liste géocodée : pas d'autofill navigateur.
+          autoComplete="off"
+          aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -100,22 +121,26 @@ export function AddressAutocomplete({ value, onChange, placeholder }: Props) {
           }}
           onFocus={() => results.length > 0 && setOpen(true)}
           placeholder={placeholder ?? "Saisissez votre adresse"}
-          className="w-full rounded-lg border border-slate-200 pl-9 pr-20 py-2.5 text-sm focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-500"
+          className="min-h-11 w-full rounded-lg border border-slate-200 pl-9 pr-20 py-2.5 text-base focus:border-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-500"
         />
         {loading && (
-          <Loader2 className="absolute right-12 top-1/2 -translate-y-1/2 size-4 text-slate-400 animate-spin dark:text-slate-500" />
+          <Loader2
+            aria-hidden="true"
+            className="absolute right-12 top-1/2 -translate-y-1/2 size-4 text-slate-400 motion-safe:animate-spin dark:text-slate-500"
+          />
         )}
         <button
           type="button"
           onClick={useCurrentLocation}
           disabled={locating}
           title="Utiliser ma position actuelle"
-          className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-emerald-700 disabled:opacity-50 transition dark:hover:bg-slate-800 dark:hover:text-emerald-300"
+          aria-label="Utiliser ma position actuelle"
+          className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex size-10 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-emerald-700 disabled:opacity-50 transition dark:hover:bg-slate-800 dark:hover:text-emerald-300"
         >
           {locating ? (
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
           ) : (
-            <Crosshair className="size-4" />
+            <Crosshair className="size-4" aria-hidden="true" />
           )}
         </button>
       </div>
@@ -131,7 +156,7 @@ export function AddressAutocomplete({ value, onChange, placeholder }: Props) {
                   setQuery(r.address);
                   setOpen(false);
                 }}
-                className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="block min-h-11 w-full px-3 py-2.5 text-left text-base hover:bg-slate-50 focus-visible:bg-slate-50 dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800"
               >
                 {r.address}
               </button>
