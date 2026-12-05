@@ -17,6 +17,7 @@ import { ProfileRatingBadge } from "@/components/profile-rating-badge";
 import type { ConducteurRating } from "./page";
 import type { TrajetAlternative } from "@/lib/capacity";
 import { PlacesRestantesLive } from "@/components/places-restantes-live";
+import { DemanderButton } from "./demander-button";
 import { formatDetour } from "@/lib/detour";
 import { humanizeApiError } from "@/lib/errors";
 
@@ -626,6 +627,10 @@ function TrajetItem({
   outOfZone?: boolean;
   rating?: ConducteurRating;
 }) {
+  // Valeur live (comptage hors RLS) : passe à 0 si le trajet se remplit
+  // pendant que la page est ouverte → bouton « Complet » désactivé.
+  const [placesRestantes, setPlacesRestantes] = useState(trajet.places_restantes);
+
   return (
     <li
       className={`rounded-xl border bg-white p-4 dark:bg-slate-900 ${
@@ -666,24 +671,19 @@ function TrajetItem({
               trajetInstanceId={trajet.trajet_instance_id}
               placesTotal={trajet.places_total}
               initialPlacesRestantes={trajet.places_restantes}
+              onChange={setPlacesRestantes}
             />
             <span className={outOfZone ? "text-amber-700 dark:text-amber-300" : "text-slate-500"}>
               {formatDetour(trajet.detour_km)}
             </span>
           </div>
         </div>
-        <button
-          type="button"
+        <DemanderButton
+          placesRestantes={placesRestantes}
+          loading={reserving === trajet.trajet_instance_id}
+          busy={reserving !== null}
           onClick={() => onReserve(trajet)}
-          disabled={reserving !== null}
-          className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50 transition active:scale-95 transition-transform shrink-0 dark:hover:bg-emerald-500"
-        >
-          {reserving === trajet.trajet_instance_id ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            "Demander"
-          )}
-        </button>
+        />
       </div>
     </li>
   );

@@ -99,6 +99,19 @@ describe("PlacesRestantesLive", () => {
     expect(screen.getByText("3/4 places")).toBeInTheDocument();
   });
 
+  it("transmet la valeur courante via onChange (pilote le bouton Demander)", () => {
+    const onChange = vi.fn();
+    render(
+      <PlacesRestantesLive
+        trajetInstanceId="inst-005"
+        placesTotal={2}
+        initialPlacesRestantes={0}
+        onChange={onChange}
+      />,
+    );
+    expect(onChange).toHaveBeenCalledWith(0);
+  });
+
   it("affiche le tooltip 'Mis à jour en temps réel'", () => {
     render(
       <PlacesRestantesLive
