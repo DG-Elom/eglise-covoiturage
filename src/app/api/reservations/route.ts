@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { pickTopAlternatives, isInstanceFullError, type TrajetAlternative } from "@/lib/capacity";
 import type { Database } from "@/lib/supabase/types";
+import { excludeOwnTrips, isOwnTrip, isOwnTripError } from "@/lib/own-trip";
 
 type Body = {
   trajet_instance_id: string;
@@ -48,6 +49,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
+  // Un conducteur ne réserve pas sur son propre trajet. Vérifié avant la
+  // capacité (sinon un trajet plein répondrait instance_full + alternatives).
+  // Si la RLS masque l'instance, le trigger v50 (own_trip) reste la garde.
+  const { data: instance } = await supabase
+    .from("trajets_instances")
+    .select("trajets!inner ( conducteur_id )")
+    .eq("id", trajet_instance_id)
+    .maybeSingle();
+  const conducteurId = (
+    instance as unknown as { trajets: { conducteur_id: string } | null } | null
+  )?.trajets?.conducteur_id;
+  if (isOwnTrip(conducteurId, user.id)) {
+    return ownTripResponse();
+  }
+
   // Vérifie la capacité avant l'insert (optimistic check — le trigger BEFORE INSERT re-vérifie)
   // instance_places_restantes est définie en v29, pas encore dans les types générés → unknown
   const { data: remaining, error: rpcError } = await (
@@ -68,6 +84,7 @@ export async function POST(req: Request) {
   if (remaining !== null && remaining <= 0) {
     return buildInstanceFullResponse(
       supabase,
+      user.id,
       passager_lat,
       passager_lng,
       culte_id,
@@ -133,6 +150,7 @@ export async function POST(req: Request) {
     if (remaining !== null && remaining <= 0) {
       return buildInstanceFullResponse(
         supabase,
+        user.id,
         passager_lat,
         passager_lng,
         culte_id,
@@ -156,9 +174,11 @@ export async function POST(req: Request) {
       .single();
 
     if (updateErr) {
+      if (isOwnTripError(updateErr)) return ownTripResponse();
       if (isInstanceFullError(updateErr)) {
         return buildInstanceFullResponse(
           supabase,
+          user.id,
           passager_lat,
           passager_lng,
           culte_id,
@@ -196,9 +216,11 @@ export async function POST(req: Request) {
     .single();
 
   if (error) {
+    if (isOwnTripError(error)) return ownTripResponse();
     if (isInstanceFullError(error)) {
       return buildInstanceFullResponse(
         supabase,
+        user.id,
         passager_lat,
         passager_lng,
         culte_id,
@@ -225,8 +247,19 @@ export async function POST(req: Request) {
   return NextResponse.json({ id: data.id });
 }
 
+function ownTripResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      error: "own_trip",
+      message: "C'est ton trajet : tu ne peux pas y réserver de place.",
+    },
+    { status: 403 },
+  );
+}
+
 async function buildInstanceFullResponse(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
   passager_lat: number | undefined,
   passager_lng: number | undefined,
   culte_id: string | undefined,
@@ -255,9 +288,14 @@ async function buildInstanceFullResponse(
         p_date: date,
       });
       if (candidates) {
+        // Appel en service_role : auth.uid() est nul côté SQL, les trajets du
+        // demandeur sont donc retirés ici.
         alternatives = pickTopAlternatives(
-          (candidates as TrajetAlternative[]).filter(
-            (c) => c.trajet_instance_id !== undefined,
+          excludeOwnTrips(
+            (candidates as TrajetAlternative[]).filter(
+              (c) => c.trajet_instance_id !== undefined,
+            ),
+            userId,
           ),
         );
       }

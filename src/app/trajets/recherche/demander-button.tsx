@@ -5,12 +5,14 @@ import { Loader2 } from "lucide-react";
 /**
  * Bouton « Demander » d'un trajet proposé. Quand il ne reste aucune place
  * (compteur hors RLS, mis à jour en temps réel), il affiche « Complet » et
- * reste désactivé.
+ * reste désactivé. Sur un trajet dont l'utilisateur est le conducteur, aucun
+ * bouton : une simple mention « C'est ton trajet ».
  */
 export function DemanderButton({
   placesRestantes,
   loading,
   busy,
+  ownTrip = false,
   onClick,
 }: {
   placesRestantes: number;
@@ -18,8 +20,18 @@ export function DemanderButton({
   loading: boolean;
   /** Une demande (celle-ci ou une autre) est en cours d'envoi. */
   busy: boolean;
+  /** L'utilisateur connecté est le conducteur de ce trajet. */
+  ownTrip?: boolean;
   onClick: () => void;
 }) {
+  if (ownTrip) {
+    return (
+      <span className="shrink-0 rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        C&apos;est ton trajet
+      </span>
+    );
+  }
+
   const complet = placesRestantes <= 0;
 
   return (

@@ -31,4 +31,12 @@ describe("DemanderButton", () => {
     render(<DemanderButton placesRestantes={1} loading={false} busy onClick={() => {}} />);
     expect(screen.getByRole("button", { name: "Demander" })).toBeDisabled();
   });
+
+  it("n'affiche aucun bouton sur le trajet du conducteur connecté", () => {
+    render(
+      <DemanderButton placesRestantes={3} loading={false} busy={false} ownTrip onClick={() => {}} />,
+    );
+    expect(screen.getByText("C'est ton trajet")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
 });
