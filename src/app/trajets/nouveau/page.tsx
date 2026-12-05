@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
 import { NouveauTrajetForm } from "./form";
+import { profilAVoiture } from "@/lib/onboarding";
 
 export default async function NouveauTrajetPage() {
   const supabase = await createClient();
@@ -12,7 +13,7 @@ export default async function NouveauTrajetPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, role, prenom, nom, photo_url, is_admin")
+    .select("id, role, prenom, nom, photo_url, is_admin, voiture_modele")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -54,6 +55,7 @@ export default async function NouveauTrajetPage() {
           conducteurId={profile.id}
           cultes={cultes ?? []}
           eglisePos={eglisePos}
+          voitureManquante={!profilAVoiture(profile)}
         />
       </main>
     </>

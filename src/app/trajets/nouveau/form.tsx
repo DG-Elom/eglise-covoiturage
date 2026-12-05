@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { Loader2, Sparkles } from "lucide-react";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import { SavedPlacesButton } from "@/components/saved-places-button";
+import { VoitureFields, sauverVoiture } from "./voiture-fields";
+import type { Voiture } from "@/lib/onboarding";
 import { Map } from "@/components/map";
 import {
   geocodeAddress,
@@ -44,10 +46,13 @@ export function NouveauTrajetForm({
   conducteurId,
   cultes,
   eglisePos,
+  voitureManquante = false,
 }: {
   conducteurId: string;
   cultes: Culte[];
   eglisePos: { lat: number; lng: number };
+  /** Premier trajet sans voiture sur le profil : on la demande ici (plus à l'inscription). */
+  voitureManquante?: boolean;
 }) {
   const userId = conducteurId;
   const router = useRouter();
@@ -68,6 +73,8 @@ export function NouveauTrajetForm({
   const [places, setPlaces] = useState(2);
   const [rayon, setRayon] = useState(5);
   const [heureDepart, setHeureDepart] = useState("08:00");
+  const [voiture, setVoiture] = useState<Voiture>({ modele: "", couleur: "", plaque: "" });
+  const [voitureErreur, setVoitureErreur] = useState<string | null>(null);
   const [datesSelected, setDatesSelected] = useState<Set<string>>(
     initialDate ? new Set([initialDate]) : new Set(),
   );
@@ -161,6 +168,16 @@ export function NouveauTrajetForm({
     }
 
     setLoading(true);
+    if (voitureManquante) {
+      // Voiture d'abord : si elle n'est pas enregistrée, on ne crée pas le trajet.
+      const erreur = await sauverVoiture(supabase, conducteurId, voiture);
+      setVoitureErreur(erreur);
+      if (erreur) {
+        setLoading(false);
+        toast.error(erreur);
+        return;
+      }
+    }
     let trajetLigne: string | undefined;
     if (route && route.geometry.coordinates.length >= 2) {
       const coords = route.geometry.coordinates
@@ -622,6 +639,17 @@ export function NouveauTrajetForm({
           </label>
         </div>
       </Section>
+
+      {voitureManquante && (
+        <VoitureFields
+          value={voiture}
+          onChange={(v) => {
+            setVoiture(v);
+            setVoitureErreur(null);
+          }}
+          error={voitureErreur}
+        />
+      )}
 
       <button
         type="submit"

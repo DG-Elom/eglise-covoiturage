@@ -6,6 +6,13 @@ export const CHARTE_TEXT = [
   "Je m'engage à utiliser cette plateforme uniquement à des fins de covoiturage vers les cultes.",
 ];
 
+/** Résumé en 3 lignes montré à l'inscription ; la charte complète reste à un tap. */
+export const CHARTE_COURTE = [
+  "Je suis ponctuel·le et je préviens au moins 2 h avant si j'annule.",
+  "Je respecte les autres : politesse, écoute, discrétion.",
+  "Conducteur, j'ai une assurance valide ; la paroisse n'est pas responsable des incidents de trajet.",
+];
+
 export function CharteText() {
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
