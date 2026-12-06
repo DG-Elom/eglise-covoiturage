@@ -15,7 +15,7 @@ export function DashboardSoundListener({ userId }: { userId: string }) {
   useEffect(() => {
     const supabase = createClient();
     const channel = supabase
-      .channel(`dashboard-sound-${userId}`)
+      .channel(`dashboard-sound-${userId}`, { config: { private: true } })
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "reservations" },
