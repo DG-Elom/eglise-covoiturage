@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { geminiUserError, resolveGeminiFlashLiteModel } from "@/lib/ai/gemini-models";
 import { validateImproveTextInput, buildImproveTextPrompt, type ImproveTextContext } from "./_logic";
 
 export const runtime = "nodejs";
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   try {
     const result = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite-preview",
+      model: resolveGeminiFlashLiteModel(),
       contents: `${SYSTEM_PROMPT}\n\n${userPrompt}`,
     });
 
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({ improved });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Erreur interne";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[improve-text] error", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: geminiUserError(err) }, { status: 500 });
   }
 }

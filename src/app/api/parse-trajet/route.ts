@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createRateLimiter } from "@/lib/rate-limit";
 
-// Route configurée sur gemini-3.1-pro-preview par défaut (modèle coûteux) :
+// Route configurée sur gemini-3.1-pro-preview par défaut (modèle coûteux,
+// toujours servi au 6 décembre 2026, sans date d'arrêt annoncée) :
 // garde-fou strict 5 req/min/user contre l'abus de coût.
 const checkRateLimit = createRateLimiter({ max: 5, windowMs: 60_000 });
 
@@ -38,8 +39,10 @@ const JOURS_FR = [
   "samedi",
 ];
 
-// Modèle Gemini : "pro-preview" pour précision (thinking model, plus lent/cher),
-// "flash-lite-preview" pour rapidité/coût. Override via env GEMINI_MODEL si besoin.
+// Modèle Gemini : gemini-3.1-pro-preview par défaut (plus précis, plus coûteux).
+// Au 6 décembre 2026, ce preview est toujours servi : aucune date d'arrêt
+// n'est annoncée (https://ai.google.dev/gemini-api/docs/deprecations).
+// Override via env GEMINI_MODEL si besoin.
 const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.1-pro-preview";
 
 function isCulteArray(value: unknown): value is CulteInput[] {

@@ -7,6 +7,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { renderWeeklySummaryEmail, sendResend } from "./_email.ts";
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
+// Garder aligné avec DEFAULT_GEMINI_FLASH_LITE_MODEL dans src/lib/ai/gemini-models.ts
+// (l'Edge Function ne peut pas importer le module Next).
+const GEMINI_FLASH_LITE_MODEL =
+  Deno.env.get("GEMINI_FLASH_LITE_MODEL")?.trim() ||
+  Deno.env.get("GEMINI_SMS_MODEL")?.trim() ||
+  "gemini-3.1-flash-lite";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const FROM_EMAIL = Deno.env.get("WEEKLY_FROM_EMAIL") ?? "Covoiturage <noreply@covoiturage.local>";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -50,7 +56,7 @@ Stats de la semaine :
 
 async function callGemini(prompt: string): Promise<string> {
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent?key=${GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_FLASH_LITE_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
