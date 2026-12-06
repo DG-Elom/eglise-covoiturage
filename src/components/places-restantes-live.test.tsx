@@ -12,10 +12,11 @@ import { render, screen } from "@testing-library/react";
 import { getPlacesColor, getPlacesLabel, PlacesRestantesLive } from "./places-restantes-live";
 
 // Mock createClient pour éviter les appels Supabase réels en test
+const channelMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
-    channel: vi.fn().mockReturnValue({
+    channel: channelMock.mockReturnValue({
       on: vi.fn().mockReturnThis(),
       subscribe: vi.fn(),
     }),
@@ -66,6 +67,19 @@ describe("getPlacesLabel", () => {
 // ─── PlacesRestantesLive (rendu statique avec initialPlacesRestantes) ─────────
 
 describe("PlacesRestantesLive", () => {
+  it("s'abonne au canal Realtime privé places-<instance> (v53)", () => {
+    render(
+      <PlacesRestantesLive
+        trajetInstanceId="inst-priv"
+        placesTotal={4}
+        initialPlacesRestantes={2}
+      />,
+    );
+    expect(channelMock).toHaveBeenCalledWith("places-inst-priv", {
+      config: { private: true },
+    });
+  });
+
   it("affiche Complet en rouge quand restantes = 0", () => {
     render(
       <PlacesRestantesLive
