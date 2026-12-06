@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Sparkles, Send, Search, Users, UserPlus } from "lucide-react";
 import { confirmToast } from "@/lib/confirm";
+import { displayName } from "@/lib/display-name";
 
 type Ton = "info" | "encouragement" | "urgent";
 
@@ -246,9 +247,9 @@ export function BroadcastSmsForm({
   const estimatedCost = (withPhone * segments * COUT_SMS_EUR).toFixed(2);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* 1. Destinataires */}
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+      <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           1. Choisir les destinataires
         </h2>
@@ -277,11 +278,11 @@ export function BroadcastSmsForm({
             + Passagers inactifs
           </QuickChip>
           {cultes.length > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-50 pl-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-slate-300 bg-slate-50 pl-2 text-xs dark:border-slate-700 dark:bg-slate-800">
               <select
                 value={culteId}
                 onChange={(e) => setCulteId(e.target.value)}
-                className="bg-transparent py-1 text-slate-700 outline-none dark:text-slate-200"
+                className="min-w-0 max-w-[10.5rem] bg-transparent py-1 text-slate-700 outline-none sm:max-w-xs dark:text-slate-200"
               >
                 {cultes.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -335,11 +336,11 @@ export function BroadcastSmsForm({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher un membre…"
-            className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="min-w-0 w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
           />
         </div>
 
-        <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
+        <div className="max-h-72 min-w-0 overflow-x-hidden overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
           {rosterLoading ? (
             <p className="p-4 text-center text-sm text-slate-500">Chargement de l&apos;annuaire…</p>
           ) : filtered.length === 0 ? (
@@ -351,7 +352,7 @@ export function BroadcastSmsForm({
                 return (
                   <li key={m.id}>
                     <label
-                      className={`flex cursor-pointer items-center gap-3 px-3 py-2 text-sm ${
+                      className={`flex min-w-0 cursor-pointer items-center gap-3 px-3 py-2 text-sm ${
                         checked
                           ? "bg-emerald-50 dark:bg-emerald-950/30"
                           : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
@@ -359,16 +360,16 @@ export function BroadcastSmsForm({
                     >
                       <input
                         type="checkbox"
-                        className="size-4"
+                        className="size-4 shrink-0"
                         checked={checked}
                         onChange={() => toggleId(m.id)}
                       />
-                      <span className="flex-1 text-slate-800 dark:text-slate-200">
-                        {m.prenom} {m.nom}
+                      <span className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-200">
+                        {displayName(m.prenom, m.nom)}
                         <span className="ml-2 text-xs text-slate-400">{m.role}</span>
                       </span>
                       {!m.has_phone && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-700 dark:bg-amber-950/50 dark:text-amber-400">
+                        <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-700 dark:bg-amber-950/50 dark:text-amber-400">
                           sans n°
                         </span>
                       )}
@@ -382,7 +383,7 @@ export function BroadcastSmsForm({
       </section>
 
       {/* 2. Génération IA (optionnel) */}
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+      <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           2. Générer avec l&apos;IA (optionnel)
         </h2>
@@ -412,7 +413,7 @@ export function BroadcastSmsForm({
           placeholder="Ex : rappeler aux conducteurs de déclarer un trajet pour dimanche prochain"
           rows={3}
           maxLength={500}
-          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          className="min-w-0 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
         />
         <button
           type="button"
@@ -430,28 +431,28 @@ export function BroadcastSmsForm({
       </section>
 
       {/* 3. Message final */}
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      <section className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="min-w-0 text-sm font-semibold text-slate-900 dark:text-slate-100">
             3. SMS final (modifiable)
           </h2>
-          <span className={`text-xs ${overMax ? "text-red-600" : "text-slate-500"}`}>
+          <span className={`shrink-0 text-xs ${overMax ? "text-red-600" : "text-slate-500"}`}>
             {charCount}/{MAX_MESSAGE_CHARS}
             {segments > 1 && !overMax && ` — ${segments} SMS facturés/pers.`}
             {overMax && " — trop long"}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
           <button
             type="button"
             onClick={insertPrenom}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <UserPlus className="size-3.5" />
             Insérer {"{prénom}"}
           </button>
-          <span className="text-xs text-slate-400">
+          <span className="min-w-0 text-xs text-slate-400">
             personnalise chaque SMS avec le prénom du destinataire
           </span>
         </div>
@@ -462,17 +463,17 @@ export function BroadcastSmsForm({
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Écris ou génère ton SMS. Astuce : {prénom} sera remplacé pour chacun."
           rows={4}
-          className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          className="min-w-0 w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
         />
 
-        <div className="flex items-center justify-end">
+        <div className="flex flex-wrap items-center justify-end">
           <button
             type="button"
             onClick={handleSend}
             disabled={
               loading !== null || withPhone === 0 || message.trim().length === 0 || overMax
             }
-            className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
+            className="inline-flex max-w-full items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
           >
             {loading === "send" ? (
               <Loader2 className="size-4 animate-spin" />

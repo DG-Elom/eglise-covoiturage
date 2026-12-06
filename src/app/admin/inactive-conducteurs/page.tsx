@@ -1,8 +1,9 @@
-import Link from "next/link";
-import { Car, Phone } from "lucide-react";
+import { Car } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { Avatar } from "@/components/avatar";
-import { SendSmsButton } from "./send-sms-button";
+import {
+  InactiveConducteursList,
+  type InactiveConducteur,
+} from "./inactive-conducteurs-list";
 
 type Conducteur = {
   id: string;
@@ -15,16 +16,6 @@ type Conducteur = {
 
 function daysSince(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-}
-
-function formatDays(d: number): string {
-  if (d === 0) return "aujourd'hui";
-  if (d === 1) return "depuis hier";
-  if (d < 30) return `depuis ${d} j`;
-  const months = Math.floor(d / 30);
-  if (months < 12) return `depuis ${months} mois`;
-  const years = Math.floor(months / 12);
-  return `depuis ${years} an${years > 1 ? "s" : ""}`;
 }
 
 export default async function InactiveConducteursPage() {
@@ -52,9 +43,16 @@ export default async function InactiveConducteursPage() {
     }
   }
 
-  const inactifs = candidats
+  const inactifs: InactiveConducteur[] = candidats
     .filter((p) => !actifsIds.has(p.id))
-    .map((p) => ({ ...p, days: daysSince(p.charte_acceptee_at) }))
+    .map((p) => ({
+      id: p.id,
+      prenom: p.prenom,
+      nom: p.nom,
+      telephone: p.telephone,
+      photo_url: p.photo_url,
+      days: daysSince(p.charte_acceptee_at),
+    }))
     .sort((a, b) => b.days - a.days);
 
   return (
@@ -75,53 +73,7 @@ export default async function InactiveConducteursPage() {
           Tous les conducteurs ont au moins un trajet actif.
         </div>
       ) : (
-        <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-          {inactifs.map((p) => (
-            <li
-              key={p.id}
-              className="flex items-center gap-4 p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-            >
-              <Avatar
-                userId={p.id}
-                photoUrl={p.photo_url}
-                prenom={p.prenom}
-                nom={p.nom}
-                size="md"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-slate-900 dark:text-slate-100">
-                  {p.prenom} {p.nom}
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Inscrit {formatDays(p.days)} · aucun trajet actif
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {p.telephone && (
-                  <a
-                    href={`tel:${p.telephone}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    <Phone className="size-3.5" />
-                    Appeler
-                  </a>
-                )}
-                {p.telephone && (
-                  <SendSmsButton
-                    userId={p.id}
-                    userName={`${p.prenom} ${p.nom}`}
-                  />
-                )}
-                <Link
-                  href={`/admin/profiles?q=${encodeURIComponent(`${p.prenom} ${p.nom}`)}`}
-                  className="inline-flex items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
-                >
-                  Voir profil
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <InactiveConducteursList inactifs={inactifs} />
       )}
     </div>
   );

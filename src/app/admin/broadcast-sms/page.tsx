@@ -24,7 +24,7 @@ export default async function BroadcastSmsPage() {
     .order("libelle");
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div>
         <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-900 dark:text-slate-100">
           <Sparkles className="size-5 text-emerald-600 dark:text-emerald-400" />
