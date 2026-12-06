@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
+import { geminiUserError, resolveGeminiFlashLiteModel } from "@/lib/ai/gemini-models";
 import {
   computeImpactStats,
   KM_MOYEN_PAR_TRAJET,
@@ -91,7 +92,7 @@ export async function GET(): Promise<NextResponse> {
 
   try {
     const result = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite-preview",
+      model: resolveGeminiFlashLiteModel(),
       contents: prompt,
     });
 
@@ -102,7 +103,7 @@ export async function GET(): Promise<NextResponse> {
 
     return NextResponse.json({ stats, message });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Erreur interne";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[weekly-summary] error", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: geminiUserError(err) }, { status: 500 });
   }
 }
