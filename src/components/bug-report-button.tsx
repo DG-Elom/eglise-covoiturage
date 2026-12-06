@@ -33,6 +33,7 @@ export function BugReportButton() {
   const [saisieEnCours, setSaisieEnCours] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- montage client voulu (hydratation)
     setMounted(true);
     function majFocus() {
       const actif = document.activeElement;
