@@ -64,7 +64,7 @@ export function ChatView({
 
   useEffect(() => {
     const channel = supabase
-      .channel(`messages-${reservationId}`)
+      .channel(`messages-${reservationId}`, { config: { private: true } })
       .on(
         "postgres_changes",
         {

@@ -79,7 +79,7 @@ export function PlacesRestantesLive({
 
     const supabase = createClient();
     const channel = supabase
-      .channel(`places-${trajetInstanceId}`)
+      .channel(`places-${trajetInstanceId}`, { config: { private: true } })
       .on(
         "postgres_changes",
         {
