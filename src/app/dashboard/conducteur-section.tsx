@@ -11,7 +11,6 @@ import {
   X,
   Navigation,
   Trash2,
-  CalendarX,
   CalendarPlus,
   Pencil,
   MessageCircle,
@@ -41,6 +40,10 @@ import { ConducteurTracking } from "@/components/conducteur-tracking";
 import { RateTripModal } from "@/components/rate-trip-modal";
 import { ProfileRatingBadge } from "@/components/profile-rating-badge";
 import { SendThanksModal } from "@/components/send-thanks-modal";
+import { Badge, Button, EmptyState, SeatDots, buttonVariants } from "@/components/ui";
+import { MERCI_PREVENIR, apercuPrevenus, resumePlaces } from "@/lib/conducteur-ui";
+import { vibrationLegere } from "@/lib/confettis";
+import { DemandeActions } from "./demande-actions";
 
 const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const JOURS_LONGS = [
@@ -114,9 +117,12 @@ export function ConducteurSection({
 }) {
   if (trajets.length === 0) {
     return (
-      <p className="mt-3 rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
-        Tu n&apos;as pas encore proposé de trajet.
-      </p>
+      <EmptyState
+        className="mt-3 rounded-carte border border-dashed border-creme-300 bg-white dark:border-slate-700 dark:bg-slate-900"
+        icon={<Users className="size-8" strokeWidth={2} />}
+        title="Pas encore de trajet proposé"
+        description="Quand tu proposeras des places, tes passagers apparaîtront ici."
+      />
     );
   }
 
@@ -221,7 +227,7 @@ function TrajetCard({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
+      <div className="border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="font-medium">{trajet.cultes?.libelle ?? "—"}</span>
@@ -246,32 +252,38 @@ function TrajetCard({
             <span className="truncate">{trajet.depart_adresse}</span>
           </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
+        {/* Actions du trajet entier, en libellés texte (cibles ≥ 44 px), comme
+            « Modifier » / « Je ne peux plus » sur chaque date. */}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            variant="secondaire"
+            size="sm"
             onClick={repeatNextWeeks}
-            disabled={repeating}
-            title="Reproduire les 4 prochaines semaines"
-            className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400"
+            loading={repeating}
+            title="Ajouter ce trajet aux 4 prochaines semaines"
           >
-            <CalendarPlus className="size-4" />
-          </button>
+            {!repeating && <CalendarPlus className="size-4" aria-hidden="true" />}
+            Répéter 4 semaines
+          </Button>
           <Link
             href={`/trajets/${trajet.id}/edit`}
-            title="Modifier ce trajet"
-            className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+            aria-label="Modifier ce trajet"
+            className={buttonVariants({ variant: "secondaire", size: "sm" })}
           >
-            <Pencil className="size-4" />
+            <Pencil className="size-4" aria-hidden="true" />
+            Modifier
           </Link>
-          <button
-            type="button"
+          <Button
+            variant="fantome"
+            size="sm"
             onClick={() => setShowDeleteModal(true)}
             disabled={deleting}
-            title="Supprimer ce trajet"
-            className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+            aria-label="Supprimer ce trajet"
+            className="text-erreur-texte hover:bg-erreur-fond dark:text-red-400 dark:hover:bg-slate-800"
           >
-            <Trash2 className="size-4" />
-          </button>
+            <Trash2 className="size-4" aria-hidden="true" />
+            Supprimer
+          </Button>
         </div>
       </div>
 
@@ -363,6 +375,7 @@ function InstanceBlock({
     (r) => r.statut === "cancelled" && r.annulee_par === "passager",
   );
   const acceptees = activeReservations.filter((r) => r.statut === "accepted").length;
+  const enAttente = activeReservations.length - acceptees;
   const today = new Date().toISOString().slice(0, 10);
   const isPast = instance.date < today;
   const dateLabel = new Date(instance.date).toLocaleDateString("fr-FR", {
@@ -385,9 +398,12 @@ function InstanceBlock({
       return;
     }
     setShowCancelModal(false);
-    toast.success(
-      res.count > 0 ? `Date annulée, ${res.count} passager(s) prévenu(s)` : "Date annulée",
-    );
+    toast.success(MERCI_PREVENIR, {
+      description:
+        res.count > 0
+          ? `Date annulée, ${res.count} passager${res.count > 1 ? "s" : ""} prévenu${res.count > 1 ? "s" : ""}.`
+          : "Date annulée.",
+    });
     router.refresh();
   }
 
@@ -395,7 +411,7 @@ function InstanceBlock({
 
   return (
     <div className="px-4 py-3">
-      <div className="flex items-center justify-between gap-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-base">
         {isPast ? (
           <button
             type="button"
@@ -422,33 +438,53 @@ function InstanceBlock({
           </span>
         )}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500">
-            {acceptees}/{placesTotal} places prises
-          </span>
-          {!isPast && (
-            <button
-              type="button"
-              onClick={() => setShowCancelModal(true)}
-              disabled={cancelling}
-              title="Annuler cette date"
-              className="inline-flex size-6 items-center justify-center rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
-            >
-              <CalendarX className="size-3.5" />
-            </button>
+          {!isPast && enAttente > 0 && (
+            <Badge tone="attente" className="text-xs">
+              {enAttente} à traiter
+            </Badge>
           )}
         </div>
       </div>
 
+      {/* Compteur B12 : les demandes en attente occupent aussi une place. */}
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <SeatDots total={placesTotal} prises={acceptees} enAttente={enAttente} size="sm" />
+        <span className="text-sm text-ardoise-doux dark:text-slate-300">
+          {resumePlaces(placesTotal, acceptees, enAttente)}
+        </span>
+      </div>
+
+      {!isPast && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link
+            href={`/trajets/${trajetId}/edit`}
+            aria-label={`Modifier, ${dateLabel}`}
+            className={buttonVariants({ variant: "secondaire", size: "sm" })}
+          >
+            <Pencil className="size-4" aria-hidden="true" />
+            Modifier
+          </Link>
+          <Button
+            variant="secondaire"
+            size="sm"
+            onClick={() => setShowCancelModal(true)}
+            disabled={cancelling}
+            aria-label={`Je ne peux plus, ${dateLabel}`}
+            className="text-corail-texte dark:text-orange-300"
+          >
+            Je ne peux plus
+          </Button>
+        </div>
+      )}
+
       <MotifAnnulationModal
         open={showCancelModal}
         role="conducteur"
-        titre={`Annuler le ${dateLabel} ?`}
-        description={
-          activeReservations.length > 0
-            ? `${activeReservations.length} passager(s) seront prévenus avec ton motif.`
-            : "Aucun passager inscrit pour cette date."
-        }
-        confirmLabel="Annuler la date"
+        titre={`Tu ne peux plus le ${dateLabel} ?`}
+        description={`Pas de souci, ça arrive. ${apercuPrevenus(
+          activeReservations.map((r) => r.passager?.prenom),
+        )}`}
+        confirmLabel="Prévenir et retirer la date"
         loading={cancelling}
         onConfirm={(c) => void cancelDate(c)}
         onClose={() => setShowCancelModal(false)}
@@ -565,6 +601,7 @@ function ReservationRow({
         toast.error(body.error ?? "Erreur");
         return;
       }
+      vibrationLegere();
       void notify("reservation_accepted", reservation.id);
       toast.success("Demande acceptée");
       router.refresh();
@@ -660,24 +697,13 @@ function ReservationRow({
         </div>
 
         {reservation.statut === "pending" ? (
-          <div className="flex gap-1.5">
-            <button
-              type="button"
-              onClick={() => update("refused", "refuse")}
-              disabled={loading !== null}
-              className="rounded-md border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50 disabled:opacity-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
-            >
-              {loading === "refuse" ? "..." : <X className="size-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => update("accepted", "accept")}
-              disabled={loading !== null}
-              className="rounded-md bg-emerald-600 px-2 py-1 text-xs text-white hover:bg-emerald-700 disabled:opacity-50 transition"
-            >
-              {loading === "accept" ? "..." : <Check className="size-3.5" />}
-            </button>
-          </div>
+          <DemandeActions
+            prenom={passager.prenom}
+            loading={loading === "accept" ? "accept" : loading === "refuse" ? "refuse" : null}
+            disabled={loading !== null}
+            onAccept={() => update("accepted", "accept")}
+            onRefuse={() => update("refused", "refuse")}
+          />
         ) : reservation.statut === "completed" ? (
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
             Terminée

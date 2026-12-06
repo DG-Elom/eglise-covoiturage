@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Calendar, MapPin, Phone, Car, X, Clock, Check, MessageCircle, MessageSquareText, Star, Heart } from "lucide-react";
+import { Calendar, MapPin, Phone, Car, X, Clock, Check, MessageCircle, MessageSquareText, Star, Heart, Search } from "lucide-react";
+import { Badge, Button, EmptyState, StatusBadge, buttonVariants, type Statut } from "@/components/ui";
 import { toast } from "sonner";
 import { Avatar } from "@/components/avatar";
 import { PassagerTracking } from "@/components/passager-tracking";
@@ -15,32 +16,19 @@ import { MotifAnnulationModal, type ChoixMotif } from "@/components/motif-annula
 import { annulerReservation, messageErreurAnnulation } from "@/lib/annulation-client";
 import { resumeMotif } from "@/lib/annulation";
 
-const STATUT_LABEL: Record<string, { label: string; tone: string }> = {
-  pending: {
-    label: "En attente",
-    tone: "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
-  },
-  accepted: {
-    label: "Acceptée",
-    tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  },
-  refused: {
-    label: "Refusée",
-    tone: "bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300",
-  },
-  cancelled: {
-    label: "Annulée",
-    tone: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
-  },
-  completed: {
-    label: "Terminée",
-    tone: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
-  },
-  no_show: {
-    label: "Non présenté",
-    tone: "bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300",
-  },
+const STATUT_LABEL: Record<string, { label: string }> = {
+  pending: { label: "En attente" },
+  accepted: { label: "Acceptée" },
+  refused: { label: "Refusée" },
+  cancelled: { label: "Annulée" },
+  completed: { label: "Terminée" },
+  no_show: { label: "Non présenté" },
 };
+
+/** Statuts rendus par le badge commun ; `completed` et `no_show` gardent leur libellé ici. */
+function estStatutCommun(statut: string): statut is Statut {
+  return statut === "pending" || statut === "accepted" || statut === "refused" || statut === "cancelled";
+}
 
 export type PassagerReservation = {
   id: string;
@@ -93,9 +81,18 @@ export function PassagerSection({
 }) {
   if (reservations.length === 0) {
     return (
-      <p className="mt-3 rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
-        Tu n&apos;as pas encore demandé de trajet.
-      </p>
+      <EmptyState
+        className="mt-3 rounded-carte border border-dashed border-creme-300 bg-white dark:border-slate-700 dark:bg-slate-900"
+        icon={<Car className="size-8" strokeWidth={2} />}
+        title="Pas encore de place réservée"
+        description="Trouve un conducteur qui passe près de chez toi pour le prochain culte."
+        action={
+          <Link href="/trajets/recherche" className={buttonVariants({ variant: "primaire", size: "md" })}>
+            <Search className="size-4" aria-hidden="true" />
+            Trouver une place
+          </Link>
+        }
+      />
     );
   }
 
@@ -194,11 +191,13 @@ function ReservationCard({
             </div>
           )}
         </div>
-        <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${status.tone}`}
-        >
-          {status.label}
-        </span>
+        {estStatutCommun(reservation.statut) ? (
+          <StatusBadge statut={reservation.statut} className="shrink-0" />
+        ) : (
+          <Badge tone={reservation.statut === "no_show" ? "erreur" : "complet"} className="shrink-0">
+            {status.label}
+          </Badge>
+        )}
       </div>
 
       <div className="space-y-2 px-4 py-3 text-sm">
@@ -326,15 +325,15 @@ function ReservationCard({
 
         {peutAnnuler && (
           <div className="pt-1">
-            <button
-              type="button"
+            <Button
+              variant="secondaire"
+              size="sm"
               onClick={() => setShowCancelModal(true)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              <X className="size-3" />
+              <X className="size-4" aria-hidden="true" />
               {reservation.statut === "accepted" ? "Annuler ma réservation" : "Annuler ma demande"}
-            </button>
+            </Button>
             <MotifAnnulationModal
               open={showCancelModal}
               role="passager"

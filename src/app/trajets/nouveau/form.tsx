@@ -1,12 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-import { Loader2, Sparkles } from "lucide-react";
+import { Clock, Sparkles } from "lucide-react";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import { SavedPlacesButton } from "@/components/saved-places-button";
+import { Button, Textarea } from "@/components/ui";
+import {
+  EtapeCard,
+  OptionsRayon,
+  PlacesStepper,
+  SensChoix,
+  choixClasse,
+  type Sens,
+} from "@/components/trajet-form-parts";
+import { VoitureFields, sauverVoiture } from "./voiture-fields";
+import { PublicationConfirmee } from "./confirmation";
+import type { Voiture } from "@/lib/onboarding";
 import { Map } from "@/components/map";
 import {
   geocodeAddress,
@@ -15,6 +27,7 @@ import {
   type RouteResult,
 } from "@/lib/mapbox";
 import { nextOccurrences, nextOccurrencesMulti, occurrencesFromRange, formatDateShort, toDateString, formatProgramme } from "@/lib/dates";
+import { PLACES_MAX, PLACES_MIN, RAYON_DEFAUT_KM, heureSuggeree } from "@/lib/conducteur-ui";
 
 type ParsedTrajet = {
   culte_id?: string | null;
@@ -38,39 +51,98 @@ type Culte = {
   destination_position: unknown;
 };
 
-type Sens = "aller" | "retour" | "aller_retour";
+/** « Chaque semaine » : toutes les dates des N prochaines semaines ; sinon au choix. */
+type Frequence = "semaine" | "dates";
+
+/** Occurrences d'un programme : plage de dates, ou N prochaines semaines. */
+function occurrencesPour(culte: Culte | undefined, semaines: number): Date[] {
+  if (!culte) return [];
+  if (culte.date_debut && culte.date_fin) {
+    return occurrencesFromRange(culte.date_debut, culte.date_fin);
+  }
+  if (culte.jours_semaine.length > 0) {
+    return nextOccurrencesMulti(culte.jours_semaine, semaines);
+  }
+  if (culte.jour_semaine != null) {
+    return nextOccurrences(culte.jour_semaine, semaines);
+  }
+  return [];
+}
+
+function estPlage(culte: Culte | undefined): boolean {
+  return !!(culte?.date_debut && culte?.date_fin);
+}
+
+function coordsValides(a: GeocodeResult | null | undefined): boolean {
+  return (
+    !!a &&
+    Number.isFinite(a.lat) &&
+    Number.isFinite(a.lng) &&
+    !(Math.abs(a.lat) < 0.01 && Math.abs(a.lng) < 0.01)
+  );
+}
 
 export function NouveauTrajetForm({
   conducteurId,
   cultes,
   eglisePos,
+  voitureManquante = false,
+  departInitial = null,
+  premierTrajet = false,
 }: {
   conducteurId: string;
   cultes: Culte[];
   eglisePos: { lat: number; lng: number };
+  /** Premier trajet sans voiture sur le profil : on la demande ici (plus à l'inscription). */
+  voitureManquante?: boolean;
+  /** Domicile enregistré (lieu « Maison »), proposé comme départ. */
+  departInitial?: GeocodeResult | null;
+  /** Aucun trajet publié jusqu'ici : confettis sobres à la confirmation. */
+  premierTrajet?: boolean;
 }) {
   const userId = conducteurId;
-  const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
   const [loading, setLoading] = useState(false);
-  const [adresse, setAdresse] = useState<GeocodeResult | null>(null);
+  const [adresse, setAdresse] = useState<GeocodeResult | null>(
+    departInitial && coordsValides(departInitial) ? departInitial : null,
+  );
   const initialCulteId =
     searchParams.get("culte") &&
     cultes.some((c) => c.id === searchParams.get("culte"))
       ? (searchParams.get("culte") as string)
       : cultes[0]?.id ?? "";
-  const initialSens =
-    (searchParams.get("sens") as Sens | null) ?? "aller_retour";
-  const initialDate = searchParams.get("date");
+  const sensParam = searchParams.get("sens");
+  const initialSens: Sens =
+    sensParam === "aller" || sensParam === "retour" || sensParam === "aller_retour"
+      ? sensParam
+      : "aller_retour";
+  const dateParam = searchParams.get("date");
+  const initialDate = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
   const [culteId, setCulteId] = useState<string>(initialCulteId);
   const [sens, setSens] = useState<Sens>(initialSens);
-  const [places, setPlaces] = useState(2);
-  const [rayon, setRayon] = useState(5);
+  const [places, setPlaces] = useState(3);
+  const [rayon, setRayon] = useState(RAYON_DEFAUT_KM);
   const [heureDepart, setHeureDepart] = useState("08:00");
-  const [datesSelected, setDatesSelected] = useState<Set<string>>(
-    initialDate ? new Set([initialDate]) : new Set(),
-  );
+  // L'heure suggérée suit le programme et l'itinéraire tant que l'utilisateur
+  // (ou l'IA) n'a pas choisi lui-même.
+  const [heureChoisie, setHeureChoisie] = useState(false);
+  const [voiture, setVoiture] = useState<Voiture>({ modele: "", couleur: "", plaque: "" });
+  const [voitureErreur, setVoitureErreur] = useState<string | null>(null);
+  const [recurrenceWeeks, setRecurrenceWeeks] = useState(4);
+  // Une date venue d'une demande passager (?date=) garde la main : mode « dates ».
+  const [frequence, setFrequence] = useState<Frequence>(initialDate ? "dates" : "semaine");
+  const [datesSelected, setDatesSelected] = useState<Set<string>>(() => {
+    if (initialDate) return new Set([initialDate]);
+    const c = cultes.find((x) => x.id === initialCulteId);
+    // Programme sur une plage de dates : rien de pré-coché, on choisit.
+    if (estPlage(c)) return new Set();
+    return new Set(occurrencesPour(c, 4).map(toDateString));
+  });
+  const [publie, setPublie] = useState<{ nbDates: number } | null>(null);
+  // Les confettis ne valent que pour le tout premier trajet, pas pour un
+  // second publié dans la même visite.
+  const [dejaPublie, setDejaPublie] = useState(false);
 
   useEffect(() => {
     if (initialDate && datesSelected.size === 1 && datesSelected.has(initialDate)) {
@@ -78,10 +150,24 @@ export function NouveauTrajetForm({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Domicile enregistré sans coordonnées exploitables : on le géocode une fois.
+  useEffect(() => {
+    if (!departInitial || coordsValides(departInitial)) return;
+    let cancelled = false;
+    geocodeAddress(departInitial.address)
+      .then((r) => {
+        if (!cancelled && r.length > 0) setAdresse((prev) => prev ?? r[0]);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [departInitial]);
+
   const [aiText, setAiText] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
 
-  const [recurrenceWeeks, setRecurrenceWeeks] = useState(4);
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
 
@@ -127,23 +213,17 @@ export function NouveauTrajetForm({
       cancelled = true;
     };
   }, [adresse, destination]);
-  const dates = useMemo(
-    () => {
-      if (!culte) return [];
-      if (culte.date_debut && culte.date_fin) {
-        return occurrencesFromRange(culte.date_debut, culte.date_fin);
-      }
-      if (culte.jours_semaine.length > 0) {
-        return nextOccurrencesMulti(culte.jours_semaine, recurrenceWeeks);
-      }
-      if (culte.jour_semaine != null) {
-        return nextOccurrences(culte.jour_semaine, recurrenceWeeks);
-      }
-      return [];
-    },
-    [culte, recurrenceWeeks],
-  );
+  const dates = useMemo(() => occurrencesPour(culte, recurrenceWeeks), [culte, recurrenceWeeks]);
   const todayStr = useMemo(() => toDateString(new Date()), []);
+
+  const suggestion = culte ? heureSuggeree(culte.heure, route?.durationSec ?? null, sens) : null;
+  // Heure retenue : la suggestion tant que personne n'a choisi, sinon le choix.
+  const heure = !heureChoisie && suggestion ? suggestion : heureDepart;
+
+  /** Re-sélectionne toutes les dates en mode « chaque semaine ». */
+  function toutesLesDates(c: Culte | undefined, semaines: number) {
+    setDatesSelected(new Set(occurrencesPour(c, semaines).map(toDateString)));
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -159,8 +239,22 @@ export function NouveauTrajetForm({
       toast.error("Choisis au moins une date");
       return;
     }
+    if (!/^\d{2}:\d{2}/.test(heure)) {
+      toast.error("Indique l'heure à laquelle tu pars");
+      return;
+    }
 
     setLoading(true);
+    if (voitureManquante) {
+      // Voiture d'abord : si elle n'est pas enregistrée, on ne crée pas le trajet.
+      const erreur = await sauverVoiture(supabase, conducteurId, voiture);
+      setVoitureErreur(erreur);
+      if (erreur) {
+        setLoading(false);
+        toast.error(erreur);
+        return;
+      }
+    }
     let trajetLigne: string | undefined;
     if (route && route.geometry.coordinates.length >= 2) {
       const coords = route.geometry.coordinates
@@ -178,7 +272,7 @@ export function NouveauTrajetForm({
         sens,
         places_total: places,
         rayon_detour_km: rayon,
-        heure_depart: heureDepart,
+        heure_depart: heure,
         ...(trajetLigne ? { trajet_ligne: trajetLigne } : {}),
       })
       .select("id")
@@ -199,9 +293,8 @@ export function NouveauTrajetForm({
       toast.error(instErr.message);
       return;
     }
-    toast.success("Trajet créé !");
-    router.push("/dashboard");
-    router.refresh();
+    setPublie({ nbDates: datesSelected.size });
+    window.scrollTo({ top: 0 });
   }
 
   async function handleAiPrefill() {
@@ -240,9 +333,12 @@ export function NouveauTrajetForm({
         setCulteId(parsed.culte_id);
       }
 
-      if (parsed.heure_depart) setHeureDepart(parsed.heure_depart);
+      if (parsed.heure_depart) {
+        setHeureDepart(parsed.heure_depart);
+        setHeureChoisie(true);
+      }
       if (typeof parsed.places_total === "number") {
-        setPlaces(Math.min(8, Math.max(1, parsed.places_total)));
+        setPlaces(Math.min(PLACES_MAX, Math.max(PLACES_MIN, parsed.places_total)));
       }
       if (parsed.sens) setSens(parsed.sens);
       if (typeof parsed.rayon_detour_km === "number") {
@@ -252,15 +348,11 @@ export function NouveauTrajetForm({
       if (parsed.dates && parsed.dates.length > 0) {
         const activeCulte = cultes.find((c) => c.id === activeCulteId);
         if (activeCulte) {
-          const rawSlots = activeCulte.date_debut && activeCulte.date_fin
-            ? occurrencesFromRange(activeCulte.date_debut, activeCulte.date_fin)
-            : activeCulte.jours_semaine.length > 0
-              ? nextOccurrencesMulti(activeCulte.jours_semaine, 4)
-              : activeCulte.jour_semaine != null
-                ? nextOccurrences(activeCulte.jour_semaine, 4)
-                : [];
-          const slots = new Set(rawSlots.map(toDateString));
-          const next = new Set(datesSelected);
+          const slots = new Set(occurrencesPour(activeCulte, 4).map(toDateString));
+          // Dates précises détectées : on passe en « certaines dates ».
+          const next = new Set<string>(
+            activeCulteId === culteId && frequence === "dates" ? datesSelected : [],
+          );
           let added = 0;
           for (const d of parsed.dates) {
             if (slots.has(d)) {
@@ -269,6 +361,8 @@ export function NouveauTrajetForm({
             }
           }
           if (added > 0) {
+            setFrequence("dates");
+            setRecurrenceWeeks(4);
             setDatesSelected(next);
           } else {
             toast.message(
@@ -276,6 +370,11 @@ export function NouveauTrajetForm({
             );
           }
         }
+      } else if (activeCulteId !== culteId) {
+        // Programme changé par l'IA sans date : on garde la logique du mode courant.
+        const activeCulte = cultes.find((c) => c.id === activeCulteId);
+        if (frequence === "semaine" && !estPlage(activeCulte)) toutesLesDates(activeCulte, recurrenceWeeks);
+        else setDatesSelected(new Set());
       }
 
       if (parsed.depart_address_text) {
@@ -312,49 +411,66 @@ export function NouveauTrajetForm({
     });
   }
 
-  function toggleAllDates() {
-    if (datesSelected.size === dates.length) {
-      setDatesSelected(new Set());
-    } else {
-      setDatesSelected(new Set(dates.map(toDateString)));
-    }
+  function autreTrajet() {
+    setPublie(null);
+    setDejaPublie(true);
+    setFrequence("semaine");
+    if (estPlage(culte)) setDatesSelected(new Set());
+    else toutesLesDates(culte, recurrenceWeeks);
+    window.scrollTo({ top: 0 });
   }
 
+  if (publie) {
+    return (
+      <PublicationConfirmee
+        nbDates={publie.nbDates}
+        premierTrajet={premierTrajet && !dejaPublie}
+        onAutreTrajet={autreTrajet}
+      />
+    );
+  }
+
+  const plage = estPlage(culte);
+  // Dates ajoutées à la main hors des créneaux proposés : affichées en puces.
+  const datesHorsCreneaux = Array.from(datesSelected)
+    .filter((ds) => !dates.some((d) => toDateString(d) === ds))
+    .sort();
+
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
-      <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-5 dark:border-emerald-800 dark:from-emerald-950/40 dark:to-slate-900">
-        <h2 className="mb-1 flex items-center gap-2 text-sm font-medium text-emerald-900 dark:text-emerald-200">
-          <Sparkles className="size-4" />
-          Saisie rapide avec l&apos;IA
-        </h2>
-        <p className="mb-3 text-xs text-slate-600 dark:text-slate-400">
-          Décris ton trajet en une phrase, l&apos;IA pré-remplit le formulaire.
-        </p>
-        <textarea
+    <form onSubmit={onSubmit} className="space-y-5">
+      <details className="rounded-carte border border-emeraude-200 bg-emeraude-50/60 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-base font-semibold text-emeraude-texte dark:text-emerald-200">
+          <Sparkles className="size-5" strokeWidth={2} aria-hidden="true" />
+          Dis-le en une phrase, on remplit pour toi
+        </summary>
+        <label htmlFor="ai-texte" className="mt-2 block text-sm text-ardoise-doux dark:text-slate-400">
+          Décris ton trajet, puis vérifie ce qui a été rempli.
+        </label>
+        <Textarea
+          id="ai-texte"
           value={aiText}
           onChange={(e) => setAiText(e.target.value)}
-          rows={3}
-          placeholder="Ex: Je pars dimanche matin de Cocody Riviera vers 8h30, j'ai 3 places…"
-          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-emerald-400 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+          rows={2}
+          placeholder="Ex : Je pars de Borny dimanche 9h, 3 places"
+          className="mt-2"
         />
         <div className="mt-3 flex justify-end">
-          <button
-            type="button"
+          <Button
             onClick={handleAiPrefill}
-            disabled={aiLoading || aiText.trim().length === 0}
-            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50 transition dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            disabled={aiText.trim().length === 0}
+            loading={aiLoading}
           >
-            {aiLoading ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Sparkles className="size-4" />
-            )}
+            {!aiLoading && <Sparkles className="size-4" aria-hidden="true" />}
             Pré-remplir
-          </button>
+          </Button>
         </div>
-      </div>
+      </details>
 
-      <Section title="Point de départ">
+      <EtapeCard
+        numero={1}
+        titre="D'où pars-tu ?"
+        aide={departInitial ? "On a mis ton domicile enregistré. Tu peux le changer." : undefined}
+      >
         <SavedPlacesButton
           userId={userId}
           value={adresse}
@@ -382,104 +498,127 @@ export function NouveauTrajetForm({
                     }
                   : undefined
               }
-              className="mt-3 h-72 w-full rounded-lg overflow-hidden"
+              className="mt-3 h-56 w-full rounded-bouton overflow-hidden"
             />
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-sm text-ardoise-pale dark:text-slate-400">
               {routeLoading
                 ? "Calcul de l'itinéraire…"
                 : route
-                  ? `Itinéraire : ${route.distanceKm.toFixed(1)} km · ${Math.round(route.durationSec / 60)} min · zone visible = ${rayon} km autour de la route`
-                  : "Itinéraire non disponible. Le matching se fera en ligne droite."}
+                  ? `Itinéraire : ${route.distanceKm.toFixed(1)} km · ${Math.round(route.durationSec / 60)} min`
+                  : "Itinéraire non disponible : on te proposera les passagers en ligne droite."}
             </p>
           </>
         )}
-      </Section>
+      </EtapeCard>
 
-      <Section title="Programme">
-        <div className="grid gap-2 sm:grid-cols-2">
-          {cultes.map((c) => (
-            <label
-              key={c.id}
-              className={`cursor-pointer rounded-lg border px-3 py-3 text-sm transition ${
-                culteId === c.id
-                  ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40"
-                  : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500"
-              }`}
-            >
-              <input
-                type="radio"
-                name="culte"
-                checked={culteId === c.id}
-                onChange={() => {
-                  setCulteId(c.id);
-                  setDatesSelected(new Set());
-                }}
-                className="sr-only"
-              />
-              <div className="font-medium">{c.libelle}</div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                {formatProgramme({ jours_semaine: c.jours_semaine, date_debut: c.date_debut, date_fin: c.date_fin, jour_semaine: c.jour_semaine })} · {c.heure.slice(0, 5)}
+      <EtapeCard numero={2} titre="Pour quel programme ?">
+        <fieldset>
+          <legend className="sr-only">Programme</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {cultes.map((c) => (
+              <label
+                key={c.id}
+                className={choixClasse(culteId === c.id, "flex-col items-start text-left")}
+              >
+                <input
+                  type="radio"
+                  name="culte"
+                  checked={culteId === c.id}
+                  onChange={() => {
+                    setCulteId(c.id);
+                    if (frequence === "semaine" && !estPlage(c)) toutesLesDates(c, recurrenceWeeks);
+                    else setDatesSelected(new Set());
+                  }}
+                  className="sr-only"
+                />
+                <span className="font-semibold">{c.libelle}</span>
+                <span className="text-sm font-normal text-ardoise-pale dark:text-slate-400">
+                  {formatProgramme({ jours_semaine: c.jours_semaine, date_debut: c.date_debut, date_fin: c.date_fin, jour_semaine: c.jour_semaine })} · {c.heure.slice(0, 5)}
+                </span>
+              </label>
+            ))}
+            {cultes.length === 0 && (
+              <div className="rounded-bouton border border-corail-200 bg-corail-50 p-3 text-base text-corail-texte sm:col-span-2 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
+                Aucun programme configuré. Contacte l&apos;admin.
               </div>
-            </label>
-          ))}
-          {cultes.length === 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-              Aucun programme configuré. Contacte l&apos;admin.
-            </div>
-          )}
-        </div>
-      </Section>
+            )}
+          </div>
+        </fieldset>
+      </EtapeCard>
 
-      <Section title="Dates où tu es disponible">
-        {dates.length === 0 ? (
-          <p className="text-sm text-slate-500">Choisis d&apos;abord un programme.</p>
+      <EtapeCard
+        numero={3}
+        titre="Quand ?"
+        aide="Chaque date reste ouverte à tous : les passagers réservent date par date."
+      >
+        {dates.length === 0 && datesHorsCreneaux.length === 0 ? (
+          <p className="text-base text-ardoise-pale dark:text-slate-400">Choisis d&apos;abord un programme.</p>
         ) : (
           <>
-            <div className="mb-3 grid gap-2 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/40 sm:grid-cols-[1fr_auto] sm:items-center">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Récurrence
-                </label>
+            {!plage && (
+              <fieldset className="mb-3">
+                <legend className="sr-only">Fréquence</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className={choixClasse(frequence === "semaine")}>
+                    <input
+                      type="radio"
+                      name="frequence"
+                      checked={frequence === "semaine"}
+                      onChange={() => {
+                        setFrequence("semaine");
+                        toutesLesDates(culte, recurrenceWeeks);
+                      }}
+                      className="sr-only"
+                    />
+                    Chaque semaine
+                  </label>
+                  <label className={choixClasse(frequence === "dates")}>
+                    <input
+                      type="radio"
+                      name="frequence"
+                      checked={frequence === "dates"}
+                      onChange={() => {
+                        setFrequence("dates");
+                        setDatesSelected(new Set());
+                      }}
+                      className="sr-only"
+                    />
+                    Certaines dates
+                  </label>
+                </div>
+              </fieldset>
+            )}
+
+            {!plage && frequence === "semaine" && (
+              <label className="mb-3 block">
+                <span className="text-base text-ardoise-doux dark:text-slate-300">Pendant</span>
                 <select
                   value={recurrenceWeeks}
                   onChange={(e) => {
                     const n = Number(e.target.value);
                     setRecurrenceWeeks(n);
-                    setDatesSelected(new Set());
+                    toutesLesDates(culte, n);
                   }}
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="mt-1 min-h-11 w-full rounded-bouton border border-creme-300 bg-white px-3 text-base text-ardoise dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
-                  <option value={1}>Cette semaine seulement</option>
-                  <option value={2}>2 prochaines semaines</option>
-                  <option value={4}>4 prochaines semaines</option>
-                  <option value={8}>8 prochaines semaines</option>
-                  <option value={12}>12 prochaines semaines</option>
+                  <option value={4}>les 4 prochaines semaines</option>
+                  <option value={8}>les 8 prochaines semaines</option>
+                  <option value={12}>les 12 prochaines semaines</option>
                 </select>
-              </div>
-              <button
-                type="button"
-                onClick={toggleAllDates}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 transition dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-              >
-                {datesSelected.size === dates.length ? "Tout décocher" : "Tout cocher"}
-              </button>
-            </div>
-            <p className="mb-3 text-xs text-slate-500">
-              Coche les dates où tu peux conduire.
+              </label>
+            )}
+
+            <p className="mb-2 text-sm text-ardoise-pale dark:text-slate-400">
+              {frequence === "semaine" && !plage
+                ? "Décoche une date si tu n'es pas là."
+                : "Coche les dates où tu peux conduire."}
             </p>
-            <div className="grid gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {dates.map((d) => {
                 const ds = toDateString(d);
                 const checked = datesSelected.has(ds);
                 return (
-                  <label
-                    key={ds}
-                    className={`cursor-pointer rounded-lg border px-3 py-2 text-center text-sm transition ${
-                      checked
-                        ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                        : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500"
-                    }`}
-                  >
+                  <label key={ds} className={choixClasse(checked)}>
                     <input
                       type="checkbox"
                       checked={checked}
@@ -492,15 +631,16 @@ export function NouveauTrajetForm({
               })}
             </div>
 
-            <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                Ajouter une autre date
-              </label>
-              <div className="mt-1 flex gap-2">
+            <details className="mt-4 border-t border-creme-200 pt-3 dark:border-slate-700">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center text-base font-medium text-emeraude-texte dark:text-emerald-300">
+                + Ajouter une autre date
+              </summary>
+              <label className="mt-1 block">
+                <span className="sr-only">Autre date</span>
                 <input
                   type="date"
                   min={todayStr}
-                  className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-500"
+                  className="min-h-11 w-full rounded-bouton border border-creme-300 bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   onChange={(e) => {
                     const v = e.target.value;
                     if (v && v >= todayStr) {
@@ -511,135 +651,100 @@ export function NouveauTrajetForm({
                     }
                   }}
                 />
-              </div>
-              {datesSelected.size > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {Array.from(datesSelected)
-                    .sort()
-                    .map((ds) => (
-                      <span
-                        key={ds}
-                        className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+              </label>
+            </details>
+            {datesHorsCreneaux.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {datesHorsCreneaux.map((ds) => {
+                  const libelle = formatDateShort(new Date(`${ds}T12:00:00`));
+                  return (
+                    <span
+                      key={ds}
+                      className="inline-flex items-center gap-1 rounded-pastille bg-emeraude-100 py-1 pl-3 text-sm font-medium text-emeraude-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    >
+                      {libelle}
+                      <button
+                        type="button"
+                        onClick={() => toggleDate(ds)}
+                        className="flex size-11 items-center justify-center rounded-full hover:bg-emeraude-200 dark:hover:bg-emerald-900"
+                        aria-label={`Retirer le ${libelle}`}
                       >
-                        {formatDateShort(new Date(`${ds}T12:00:00`))}
-                        <button
-                          type="button"
-                          onClick={() => toggleDate(ds)}
-                          className="text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-emerald-100"
-                          aria-label="Retirer cette date"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                </div>
-              )}
-            </div>
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            <p className="mt-3 text-sm font-medium text-ardoise-doux dark:text-slate-300" aria-live="polite">
+              {datesSelected.size === 0
+                ? "Aucune date choisie pour l'instant."
+                : `${datesSelected.size} date${datesSelected.size > 1 ? "s" : ""} choisie${datesSelected.size > 1 ? "s" : ""}.`}
+            </p>
           </>
         )}
-      </Section>
+      </EtapeCard>
 
-      <Section title="Sens du trajet">
-        <div className="grid gap-2 sm:grid-cols-3">
-          {(
-            [
-              { v: "aller", l: "Aller seulement" },
-              { v: "retour", l: "Retour seulement" },
-              { v: "aller_retour", l: "Aller-retour" },
-            ] as const
-          ).map((s) => (
-            <label
-              key={s.v}
-              className={`cursor-pointer rounded-lg border px-3 py-2 text-center text-sm transition ${
-                sens === s.v
-                  ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                  : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500"
-              }`}
-            >
-              <input
-                type="radio"
-                name="sens"
-                checked={sens === s.v}
-                onChange={() => setSens(s.v)}
-                className="sr-only"
-              />
-              {s.l}
-            </label>
-          ))}
-        </div>
-      </Section>
+      <EtapeCard numero={4} titre="Dans quel sens ?">
+        <SensChoix value={sens} onChange={setSens} />
+      </EtapeCard>
 
-      <Section title="Heure de départ">
+      <EtapeCard numero={5} titre="À quelle heure pars-tu ?">
         <label className="block">
-          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+          <span className="text-base text-ardoise-doux dark:text-slate-300">
             Tu pars de chez toi vers
           </span>
           <input
             type="time"
-            value={heureDepart}
-            onChange={(e) => setHeureDepart(e.target.value)}
+            value={heure}
+            onChange={(e) => {
+              setHeureDepart(e.target.value);
+              setHeureChoisie(true);
+            }}
             step={300}
-            className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm sm:w-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            className="mt-1 min-h-11 w-full rounded-bouton border border-creme-300 bg-white px-3 py-2 text-base text-ardoise focus:border-emeraude-700 focus:outline-none focus:ring-2 focus:ring-emeraude-700/30 sm:w-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
-          <p className="mt-1.5 text-xs text-slate-500">
-            Les passagers verront que tu pars à <strong>{heureDepart}</strong>.
-          </p>
         </label>
-      </Section>
-
-      <Section title="Détails">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Places disponibles
+        {suggestion && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ardoise-pale dark:text-slate-400">
+            <Clock className="size-4" aria-hidden="true" />
+            <span>
+              Suggestion : <strong>{suggestion}</strong> pour arriver un peu avant le début.
             </span>
-            <input
-              type="number"
-              min={1}
-              max={8}
-              value={places}
-              onChange={(e) => setPlaces(Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Rayon de détour : <strong>{rayon} km</strong>
-            </span>
-            <input
-              type="range"
-              min={0.5}
-              max={10}
-              step={0.5}
-              value={rayon}
-              onChange={(e) => setRayon(Number(e.target.value))}
-              className="mt-2 w-full"
-            />
-            <div className="flex justify-between text-[10px] text-slate-400 mt-0.5 dark:text-slate-500">
-              <span>1 km</span>
-              <span>10 km</span>
-            </div>
-          </label>
-        </div>
-      </Section>
+            {heure !== suggestion && (
+              <Button variant="fantome" size="sm" onClick={() => setHeureChoisie(false)}>
+                Utiliser {suggestion}
+              </Button>
+            )}
+          </div>
+        )}
+      </EtapeCard>
 
-      <button
-        type="submit"
-        disabled={loading || !adresse}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition active:scale-95 transition-transform dark:bg-emerald-600 dark:hover:bg-emerald-500"
-      >
-        {loading && <Loader2 className="size-4 animate-spin" />}
-        Créer le trajet
-      </button>
+      <EtapeCard numero={6} titre="Combien de places ?">
+        <PlacesStepper value={places} onChange={setPlaces} />
+      </EtapeCard>
+
+      <OptionsRayon rayon={rayon} onChange={setRayon} />
+
+      {voitureManquante && (
+        <VoitureFields
+          value={voiture}
+          onChange={(v) => {
+            setVoiture(v);
+            setVoitureErreur(null);
+          }}
+          error={voitureErreur}
+        />
+      )}
+
+      <Button type="submit" size="lg" fullWidth loading={loading} disabled={!adresse}>
+        Publier mon trajet
+      </Button>
+      {!adresse && (
+        <p className="-mt-3 text-center text-sm text-ardoise-pale dark:text-slate-400">
+          Choisis d&apos;abord ton point de départ.
+        </p>
+      )}
     </form>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-      <h2 className="mb-3 text-sm font-medium text-slate-700 dark:text-slate-300">{title}</h2>
-      {children}
-    </div>
   );
 }

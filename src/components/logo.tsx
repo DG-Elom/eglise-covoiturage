@@ -31,7 +31,7 @@ export function Logo({
             y2="64"
             gradientUnits="userSpaceOnUse"
           >
-            <stop stopColor="#34d399" />
+            <stop stopColor="#10b981" />
             <stop offset="1" stopColor="#047857" />
           </linearGradient>
         </defs>
@@ -57,8 +57,9 @@ export function Logo({
         className="shrink-0"
       />
       {withText && (
-        <span className="font-semibold tracking-tight">
-          Covoiturage <span className="text-emerald-700">ICC Metz</span>
+        <span className="font-bold tracking-tight text-ardoise dark:text-slate-100">
+          Covoiturage{" "}
+          <span className="text-emeraude-texte dark:text-emeraude-400">ICC Metz</span>
         </span>
       )}
     </span>

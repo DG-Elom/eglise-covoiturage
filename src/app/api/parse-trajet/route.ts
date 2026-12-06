@@ -143,7 +143,7 @@ Tu dois répondre UNIQUEMENT avec un objet JSON valide, sans texte avant ou apr�
 - places_total (number) : nombre de places, entre 1 et 8.
 - sens ("aller" | "retour" | "aller_retour") : si non précisé, ne pas inclure.
 - rayon_detour_km (number) : entre 0.5 et 5. Si non précisé, ne pas inclure.
-- depart_address_text (string) : l'adresse de départ telle qu'écrite par l'utilisateur (ex : "Cocody Riviera 2"). Ne pas géocoder.
+- depart_address_text (string) : l'adresse de départ telle qu'écrite par l'utilisateur (ex : "Borny, Metz"). Ne pas géocoder.
 - dates (string[]) : tableau de dates ISO YYYY-MM-DD. Convertis "dimanche prochain", "le suivant", "ce dimanche", etc. en dates absolues à partir de la date du jour. Si l'utilisateur dit "dimanche prochain et le suivant", retourne deux dates.
 
 Si une information n'est pas dans le texte, OMETS le champ. Ne devine pas.`;

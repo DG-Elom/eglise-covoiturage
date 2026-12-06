@@ -1,22 +1,11 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { OnboardingSlides } from "./onboarding-slides";
 
-export default async function OnboardingIntroPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/login");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile) redirect("/onboarding");
-
-  return <OnboardingSlides />;
+/**
+ * Les diapositives d'intro ont été retirées de l'inscription (3 écrans au
+ * plus). L'ancienne adresse reste valable : le middleware envoie un compte en
+ * attente vers /compte-en-attente, un compte validé arrive au tableau de bord.
+ * La visite guidée reste disponible depuis le menu (« Découvrir l'app », /welcome).
+ */
+export default function OnboardingIntroPage() {
+  redirect("/dashboard");
 }

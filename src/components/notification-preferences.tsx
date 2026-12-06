@@ -16,19 +16,19 @@ type KindConfig = {
 };
 
 const KINDS: KindConfig[] = [
-  { kind: "reminder_2h", label: "Rappel 2h avant le trajet" },
+  { kind: "reminder_2h", label: "Rappel 2 h avant le trajet" },
   { kind: "imminent_departure", label: "Rappel 15 min avant le départ" },
-  { kind: "new_request", label: "Nouvelle demande de réservation" },
-  { kind: "decision", label: "Réponse à ma demande (acceptée/refusée)" },
-  { kind: "trajet_cancelled", label: "Trajet annulé ou horaire modifié (conducteur ou passager)" },
-  { kind: "new_message", label: "Nouveau message de chat" },
+  { kind: "new_request", label: "Nouvelle demande de place" },
+  { kind: "decision", label: "Réponse à ta demande" },
+  { kind: "trajet_cancelled", label: "Trajet annulé ou horaire changé" },
+  { kind: "new_message", label: "Nouveau message" },
   { kind: "thanks_received", label: "Mot de remerciement reçu" },
-  { kind: "weekly_summary_admin", label: "Résumé hebdomadaire (admin)", adminOnly: true },
+  { kind: "weekly_summary_admin", label: "Résumé de la semaine (admin)", adminOnly: true },
   {
     kind: "engagement_relance",
-    label: "Relances pour t'aider à démarrer (3 max)",
+    label: "Petits coups de pouce pour démarrer",
     description:
-      "On t'envoie 3 messages doux dans les 2 premières semaines pour t'aider à trouver ton premier trajet, puis on arrête.",
+      "3 messages au plus, pendant tes 2 premières semaines, pour t'aider à trouver ton premier trajet.",
   },
 ];
 
@@ -98,7 +98,7 @@ export function NotificationPreferences({ userId, isAdmin }: Props) {
 
     if (error) {
       setPrefs((prev) => ({ ...prev, [kind]: !next }));
-      toast.error("Erreur lors de la sauvegarde");
+      toast.error("Ton choix n'a pas été enregistré. Réessaie.");
     } else {
       toast.success(next ? "Activé" : "Désactivé", { duration: 1500 });
     }
@@ -110,29 +110,27 @@ export function NotificationPreferences({ userId, isAdmin }: Props) {
   const smsSaving = saving === "sms_enabled";
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-700 dark:bg-slate-900">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Notifications push
-        </h2>
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <h3 className="text-base font-semibold text-ardoise dark:text-slate-100">Sur ton téléphone</h3>
 
         {loading ? (
-          <div className="space-y-3">
+          <div className="space-y-3" aria-busy="true">
             {visibleKinds.map((k) => (
-              <div key={k.kind} className="h-6 rounded bg-slate-100 animate-pulse dark:bg-slate-800" />
+              <div key={k.kind} className="h-6 rounded bg-creme-200 motion-safe:animate-pulse dark:bg-slate-800" />
             ))}
           </div>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {visibleKinds.map(({ kind, label, description }) => {
               const enabled = prefs[kind];
               const isSaving = saving === kind;
               return (
                 <li key={kind} className="flex items-start justify-between gap-4">
                   <div className="flex flex-col">
-                    <span className="text-sm text-slate-700 dark:text-slate-300">{label}</span>
+                    <span className="text-base text-ardoise-doux dark:text-slate-300">{label}</span>
                     {description && (
-                      <span className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 max-w-xs">
+                      <span className="mt-0.5 max-w-xs text-sm text-ardoise-pale dark:text-slate-400">
                         {description}
                       </span>
                     )}
@@ -152,20 +150,18 @@ export function NotificationPreferences({ userId, isAdmin }: Props) {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-700 dark:bg-slate-900">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Notifications SMS
-        </h2>
+      <div className="space-y-3 border-t border-creme-200 pt-5 dark:border-slate-800">
+        <h3 className="text-base font-semibold text-ardoise dark:text-slate-100">Par SMS</h3>
         {loading ? (
-          <div className="h-6 rounded bg-slate-100 animate-pulse dark:bg-slate-800" />
+          <div className="h-6 rounded bg-creme-200 motion-safe:animate-pulse dark:bg-slate-800" />
         ) : (
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col">
-              <span className="text-sm text-slate-700 dark:text-slate-300">
-                Recevoir des SMS pour les events critiques
+              <span className="text-base text-ardoise-doux dark:text-slate-300">
+                SMS pour l&apos;essentiel
               </span>
-              <span className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 max-w-xs">
-                Demande acceptée + rappel 2h avant le trajet. Un canal de secours quand le push ne passe pas (iPhone notamment).
+              <span className="mt-0.5 max-w-xs text-sm text-ardoise-pale dark:text-slate-400">
+                Demande acceptée et rappel 2 h avant. Utile quand les notifications ne passent pas (iPhone surtout).
               </span>
             </div>
             <div className="mt-0.5">
@@ -173,7 +169,7 @@ export function NotificationPreferences({ userId, isAdmin }: Props) {
                 checked={smsEnabled}
                 disabled={smsSaving}
                 onChange={() => void toggle("sms_enabled")}
-                aria-label="Recevoir des SMS pour les events critiques"
+                aria-label="SMS pour l'essentiel"
               />
             </div>
           </div>

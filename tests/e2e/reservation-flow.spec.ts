@@ -90,8 +90,12 @@ test.describe("Parcours réservation", () => {
     await expect(submitBtn).toBeEnabled();
     await submitBtn.click();
 
-    // Attendre le feedback toast "Lien de connexion envoyé"
-    await expect(page.getByText(/lien de connexion envoyé/i)).toBeVisible({ timeout: 10_000 });
+    // Attendre l'écran de confirmation « C'est envoyé ! » (role="status") qui
+    // remplace le formulaire et rappelle l'adresse à laquelle le lien part.
+    const confirmation = page.getByRole("status").filter({ hasText: /c'est envoyé/i });
+    await expect(confirmation).toBeVisible({ timeout: 10_000 });
+    await expect(confirmation).toContainText(/lien de connexion/i);
+    await expect(confirmation).toContainText(PASSAGER_EMAIL);
 
     // ── Phase 3 : récupère le magic link depuis Mailpit ──────────────────────
     const rawMagicLink = await getMagicLinkFromMailpit(15_000);
@@ -175,7 +179,7 @@ test.describe("Parcours réservation", () => {
     await demanderBtn.click();
 
     // ── Phase 11 : assertion — toast de confirmation + redirect ──────────────
-    // L'app affiche "Demande envoyée !" et redirige vers /dashboard
+    // L'app affiche "Demande envoyée à <prénom> !" et redirige vers /dashboard
     await expect(page.getByText(/demande envoyée/i)).toBeVisible({ timeout: 10_000 });
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
 

@@ -133,7 +133,7 @@ export function VoiturePhotoUpload({ userId, value, onChange }: Props) {
         <button
           type="button"
           onClick={() => value && setZoomed(true)}
-          className={`relative shrink-0 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800 ${value ? "cursor-zoom-in" : "cursor-default"}`}
+          className={`relative shrink-0 rounded-lg overflow-hidden border border-creme-300 bg-creme-200 dark:border-slate-700 dark:bg-slate-800 ${value ? "cursor-zoom-in" : "cursor-default"}`}
           style={{ width: 80, height: 60 }}
           aria-label={value ? "Voir la photo en grand" : "Aucune photo"}
         >
@@ -146,7 +146,7 @@ export function VoiturePhotoUpload({ userId, value, onChange }: Props) {
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
-              <Car className="size-8 text-slate-400 dark:text-slate-600" />
+              <Car className="size-8 text-ardoise-pale dark:text-slate-500" aria-hidden="true" />
             </div>
           )}
           {value && (
@@ -173,9 +173,9 @@ export function VoiturePhotoUpload({ userId, value, onChange }: Props) {
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={loading !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="inline-flex min-h-11 items-center gap-2 rounded-bouton border border-creme-300 bg-white px-4 text-sm font-semibold text-ardoise hover:bg-creme-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
           >
-            <Camera className="size-3.5" />
+            <Camera className="size-4" aria-hidden="true" />
             {value ? "Modifier la photo" : "Ajouter une photo"}
           </button>
           {value && (
@@ -183,17 +183,17 @@ export function VoiturePhotoUpload({ userId, value, onChange }: Props) {
               type="button"
               onClick={remove}
               disabled={loading !== null}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:text-red-600 disabled:opacity-50 transition"
+              className="inline-flex min-h-11 items-center gap-2 rounded-bouton px-4 text-sm font-medium text-ardoise-pale hover:bg-creme-200 hover:text-erreur-texte disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-red-300"
             >
               {loading === "remove" ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
               ) : (
-                <X className="size-3.5" />
+                <X className="size-4" aria-hidden="true" />
               )}
               Supprimer
             </button>
           )}
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+          <p className="text-sm text-ardoise-pale dark:text-slate-400">
             JPEG, PNG ou WebP · max 3 Mo
           </p>
         </div>
@@ -212,7 +212,7 @@ export function VoiturePhotoUpload({ userId, value, onChange }: Props) {
           />
           <button
             type="button"
-            className="absolute top-4 right-4 rounded-full bg-white/20 p-2 text-white hover:bg-white/30 transition"
+            className="absolute top-4 right-4 inline-flex size-11 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30"
             onClick={() => setZoomed(false)}
             aria-label="Fermer"
           >

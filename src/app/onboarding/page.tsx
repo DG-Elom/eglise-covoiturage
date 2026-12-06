@@ -19,6 +19,7 @@ export default async function OnboardingPage() {
   if (existing) redirect("/dashboard");
 
   const meta = user.user_metadata ?? {};
+  // La photo Google, si elle existe, est gardée ; sinon on la demandera plus tard, dans le profil.
   const photoUrl =
     (meta.avatar_url as string | undefined) ??
     (meta.picture as string | undefined) ??
@@ -29,16 +30,9 @@ export default async function OnboardingPage() {
   const prefilledNom = rest.join(" ");
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-6 py-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Bienvenue 👋</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Quelques infos pour finaliser ton inscription.
-        </p>
-      </div>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col bg-creme px-5 py-8 dark:bg-slate-950">
       <OnboardingForm
         userId={user.id}
-        email={user.email ?? ""}
         defaultPhotoUrl={photoUrl}
         defaultPrenom={prefilledPrenom}
         defaultNom={prefilledNom}

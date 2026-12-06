@@ -9,30 +9,30 @@ export const metadata: Metadata = {
 
 export default function ConfidentialitePage() {
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-10">
+    <main className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-6 sm:py-10">
       <Link
         href="/"
-        className="text-sm text-emerald-700 hover:underline dark:text-emerald-400"
+        className="inline-flex min-h-11 items-center text-base font-medium text-emeraude-700 hover:underline dark:text-emeraude-400"
       >
-        ← Retour à l&apos;accueil
+        <span aria-hidden="true">←&nbsp;</span>Retour à l&apos;accueil
       </Link>
 
-      <h1 className="mt-4 text-3xl font-bold tracking-tight">
+      <h1 className="mt-4 text-3xl font-bold tracking-tight text-ardoise dark:text-slate-100">
         Politique de confidentialité
       </h1>
-      <p className="mt-2 text-sm text-slate-500">
+      <p className="mt-2 text-sm text-ardoise-pale dark:text-slate-400">
         Dernière mise à jour : 28 avril 2026
       </p>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">1. Qui traite vos données ?</h2>
-        <p className="text-sm leading-relaxed">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">1. Qui traite vos données ?</h2>
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Le responsable de traitement est <strong>Elom Gnaglo</strong>, en lien
           avec l&apos;ICC Metz (7 rue de l&apos;Abbé Grégoire, 57050 Metz).
           Contact :{" "}
           <a
             href="mailto:rgpd@icc-covoit.fr"
-            className="text-emerald-700 hover:underline dark:text-emerald-400"
+            className="font-medium text-emeraude-700 underline underline-offset-4 dark:text-emeraude-400"
           >
             rgpd@icc-covoit.fr
           </a>
@@ -41,11 +41,11 @@ export default function ConfidentialitePage() {
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">2. Quelles données collectons-nous ?</h2>
-        <p className="text-sm leading-relaxed">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">2. Quelles données collectons-nous ?</h2>
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Pour fonctionner, le service collecte :
         </p>
-        <ul className="text-sm leading-relaxed list-disc pl-6 space-y-1">
+        <ul className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300 list-disc pl-6 space-y-1">
           <li>
             <strong>Données d&apos;identification</strong> : prénom, nom, email,
             mot de passe (hashé), photo de profil (optionnelle).
@@ -72,8 +72,8 @@ export default function ConfidentialitePage() {
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">3. Pourquoi collectons-nous ces données ?</h2>
-        <ul className="text-sm leading-relaxed list-disc pl-6 space-y-1">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">3. Pourquoi collectons-nous ces données ?</h2>
+        <ul className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300 list-disc pl-6 space-y-1">
           <li>
             <strong>Mettre en relation</strong> conducteurs et passagers pour
             le covoiturage vers les cultes (base légale : exécution d&apos;un
@@ -92,11 +92,11 @@ export default function ConfidentialitePage() {
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">4. Avec qui partageons-nous vos données ?</h2>
-        <p className="text-sm leading-relaxed">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">4. Avec qui partageons-nous vos données ?</h2>
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Vos données ne sont <strong>jamais vendues</strong>. Elles sont partagées uniquement avec :
         </p>
-        <ul className="text-sm leading-relaxed list-disc pl-6 space-y-1">
+        <ul className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300 list-disc pl-6 space-y-1">
           <li>
             <strong>Les autres fidèles concernés</strong> par un trajet
             commun : un conducteur voit le prénom, nom, téléphone et photo
@@ -108,7 +108,7 @@ export default function ConfidentialitePage() {
             d&apos;emails), Mapbox Inc. (cartographie).
           </li>
         </ul>
-        <p className="text-sm leading-relaxed">
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Certains sous-traitants (Vercel, Supabase, Resend, Mapbox) sont basés
           hors UE. Les transferts sont encadrés par les Clauses Contractuelles
           Types de la Commission européenne.
@@ -116,8 +116,8 @@ export default function ConfidentialitePage() {
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">5. Combien de temps gardons-nous vos données ?</h2>
-        <ul className="text-sm leading-relaxed list-disc pl-6 space-y-1">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">5. Combien de temps gardons-nous vos données ?</h2>
+        <ul className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300 list-disc pl-6 space-y-1">
           <li>
             <strong>Compte actif</strong> : pendant toute la durée
             d&apos;utilisation du service.
@@ -140,11 +140,11 @@ export default function ConfidentialitePage() {
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">6. Quels sont vos droits ?</h2>
-        <p className="text-sm leading-relaxed">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">6. Quels sont vos droits ?</h2>
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Conformément au RGPD, vous disposez des droits suivants :
         </p>
-        <ul className="text-sm leading-relaxed list-disc pl-6 space-y-1">
+        <ul className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300 list-disc pl-6 space-y-1">
           <li>
             <strong>Accès</strong> : obtenir une copie des données vous
             concernant.
@@ -172,18 +172,18 @@ export default function ConfidentialitePage() {
               href="https://www.cnil.fr/fr/plaintes"
               target="_blank"
               rel="noreferrer"
-              className="text-emerald-700 hover:underline dark:text-emerald-400"
+              className="font-medium text-emeraude-700 underline underline-offset-4 dark:text-emeraude-400"
             >
               cnil.fr/fr/plaintes
             </a>
             .
           </li>
         </ul>
-        <p className="text-sm leading-relaxed">
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Pour exercer vos droits, écrivez à{" "}
           <a
             href="mailto:rgpd@icc-covoit.fr"
-            className="text-emerald-700 hover:underline dark:text-emerald-400"
+            className="font-medium text-emeraude-700 underline underline-offset-4 dark:text-emeraude-400"
           >
             rgpd@icc-covoit.fr
           </a>
@@ -192,12 +192,12 @@ export default function ConfidentialitePage() {
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">7. Cookies et stockage local</h2>
-        <p className="text-sm leading-relaxed">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">7. Cookies et stockage local</h2>
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Nous n&apos;utilisons pas de cookies publicitaires. Le service stocke
           dans votre navigateur :
         </p>
-        <ul className="text-sm leading-relaxed list-disc pl-6 space-y-1">
+        <ul className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300 list-disc pl-6 space-y-1">
           <li>Un cookie de session pour vous garder connecté.</li>
           <li>
             Une préférence de thème (clair/sombre) dans le stockage local.
@@ -210,8 +210,8 @@ export default function ConfidentialitePage() {
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">7bis. Lien de suivi en direct</h2>
-        <p className="text-sm leading-relaxed">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">7bis. Lien de suivi en direct</h2>
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Pendant un trajet, un passager peut générer un lien temporaire
           (&quot;lien de suivi&quot;) permettant à un proche de voir la position
           du conducteur en temps réel. Ce lien expire automatiquement au bout de
@@ -223,16 +223,16 @@ export default function ConfidentialitePage() {
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">8. Mineurs</h2>
-        <p className="text-sm leading-relaxed">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">8. Mineurs</h2>
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Le service est ouvert à partir de 15 ans. En dessous, l&apos;accord
           d&apos;un parent ou tuteur légal est requis.
         </p>
       </section>
 
       <section className="mt-8 space-y-3">
-        <h2 className="text-xl font-semibold">9. Modifications</h2>
-        <p className="text-sm leading-relaxed">
+        <h2 className="text-xl font-bold text-ardoise dark:text-slate-100">9. Modifications</h2>
+        <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
           Cette politique peut évoluer. Nous indiquerons toujours la date de
           dernière mise à jour en haut de cette page. En cas de modification
           substantielle, nous vous préviendrons par email.

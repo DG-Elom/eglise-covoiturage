@@ -24,4 +24,9 @@ test.describe("Login page", () => {
       .first();
     await expect(magicLinkButton).toBeVisible();
   });
+
+  test("explique un lien expiré renvoyé par /auth/callback", async ({ page }) => {
+    await page.goto("/login?error=auth");
+    await expect(page.getByRole("alert")).toContainText(/expiré|déjà servi/i);
+  });
 });

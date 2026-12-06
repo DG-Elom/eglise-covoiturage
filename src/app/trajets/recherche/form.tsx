@@ -1,27 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-import { Loader2, MapPin, Users, Search, History, X } from "lucide-react";
+import { CarFront, Check, History, MapPin, Megaphone, Route, Search, Users, X } from "lucide-react";
 import { AddressAutocomplete } from "@/components/address-autocomplete";
 import { SavedPlacesButton } from "@/components/saved-places-button";
 import { Avatar } from "@/components/avatar";
 import { Map, type MapMarker } from "@/components/map";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { GeocodeResult } from "@/lib/mapbox";
 import { geocodeAddress } from "@/lib/mapbox";
 import { nextOccurrences, nextOccurrencesMulti, occurrencesFromRange, formatDateShort, toDateString, formatProgramme } from "@/lib/dates";
 import { notify } from "@/lib/notify";
-import { ProfileRatingBadge } from "@/components/profile-rating-badge";
+import { tap } from "@/lib/haptics";
+import { cn } from "@/lib/utils";
 import type { ConducteurRating } from "./page";
 import type { TrajetAlternative } from "@/lib/capacity";
-import { PlacesRestantesLive } from "@/components/places-restantes-live";
-import { DemanderButton } from "./demander-button";
 import { formatDetour } from "@/lib/detour";
 import { humanizeApiError } from "@/lib/errors";
 import { excludeOwnTrips, isOwnTrip } from "@/lib/own-trip";
-
+import { TrajetCard, type TrajetCompatible } from "./trajet-card";
 
 type Culte = {
   id: string;
@@ -34,41 +36,49 @@ type Culte = {
 };
 type Sens = "aller" | "retour";
 
-type TrajetCompatible = {
-  trajet_id: string;
-  trajet_instance_id: string;
-  conducteur_id: string;
-  conducteur_prenom: string;
-  conducteur_photo_url: string | null;
-  depart_adresse: string;
-  heure_depart: string;
-  places_restantes: number;
-  places_total: number;
-  detour_km: number;
-  score: number;
-  dans_zone: boolean;
-};
+/** Pastille radio (programme, sens, date) : cible ≥ 44 px, focus clavier visible. */
+const choix = (actif: boolean) =>
+  cn(
+    "flex min-h-11 cursor-pointer flex-col justify-center rounded-bouton border px-3 py-2 text-base transition",
+    "has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-emeraude-700 has-[input:focus-visible]:ring-offset-2",
+    actif
+      ? "border-emeraude-700 bg-emeraude-50 text-emeraude-900 dark:border-emeraude-400 dark:bg-emerald-950/40 dark:text-emerald-100"
+      : "border-creme-300 bg-white text-ardoise hover:border-emeraude-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-500",
+  );
 
 export function RechercheForm({
   passagerId,
   cultes,
   conducteurRatings,
   recentAddresses,
+  initialCulteId,
+  initialDate,
 }: {
   passagerId: string;
   cultes: Culte[];
   conducteurRatings?: Record<string, ConducteurRating>;
   recentAddresses?: string[];
+  /** Présélection depuis l'accueil (« Trouver une place » sur un culte). */
+  initialCulteId?: string;
+  initialDate?: string;
 }) {
   const userId = passagerId;
   const router = useRouter();
   const supabase = createClient();
+  const ids = useId();
+  const adresseId = `${ids}-adresse`;
+  const adresseAideId = `${ids}-adresse-aide`;
+  const autreDateId = `${ids}-autre-date`;
   const [loading, setLoading] = useState(false);
   const [reserving, setReserving] = useState<string | null>(null);
   const [adresse, setAdresse] = useState<GeocodeResult | null>(null);
-  const [culteId, setCulteId] = useState(cultes[0]?.id ?? "");
+  const [culteId, setCulteId] = useState(
+    initialCulteId && cultes.some((c) => c.id === initialCulteId)
+      ? initialCulteId
+      : (cultes[0]?.id ?? ""),
+  );
   const [sens, setSens] = useState<Sens>("aller");
-  const [date, setDate] = useState<string>("");
+  const [date, setDate] = useState<string>(initialDate ?? "");
   const [results, setResults] = useState<TrajetCompatible[] | null>(null);
   const [fullDialog, setFullDialog] = useState<{
     alternatives: TrajetAlternative[];
@@ -85,6 +95,7 @@ export function RechercheForm({
           ? nextOccurrences(culte.jour_semaine, 4)
           : []
     : [];
+  const autreDate = date !== "" && !dates.some((d) => toDateString(d) === date);
 
   // Reset les resultats des qu'un critere de recherche change (oblige a relancer Rechercher)
   useEffect(() => {
@@ -97,16 +108,16 @@ export function RechercheForm({
     // Feedback ciblé : chaque champ manquant a son propre message pour eviter le
     // "rien ne se passe" sur mobile (cas typique : adresse tapee mais suggestion
     // jamais selectionnee dans l'autocomplete)
-    if (!adresse) {
-      toast.error("Choisis une adresse dans la liste de suggestions");
-      return;
-    }
     if (!culteId) {
-      toast.error("Choisis un programme");
+      toast.error("Choisis d'abord un culte ou un programme.");
       return;
     }
     if (!date) {
-      toast.error("Choisis une date");
+      toast.error("Choisis une date.");
+      return;
+    }
+    if (!adresse) {
+      toast.error("Tape ton adresse puis choisis-la dans la liste.");
       return;
     }
     // Garde-fou anti-null-island : refuse si l'adresse n'a pas de coordonnees valides
@@ -115,7 +126,7 @@ export function RechercheForm({
       !Number.isFinite(adresse.lng) ||
       (Math.abs(adresse.lat) < 0.01 && Math.abs(adresse.lng) < 0.01)
     ) {
-      toast.error("Ton adresse n'a pas pu être localisée. Ressaisis-la.");
+      toast.error("On n'a pas réussi à situer ton adresse. Tape-la à nouveau.");
       return;
     }
     setLoading(true);
@@ -168,9 +179,14 @@ export function RechercheForm({
         culte_id: culteId,
         date,
       }),
-    });
+    }).catch(() => null);
 
     setReserving(null);
+
+    if (!res) {
+      toast.error("Pas de connexion. Vérifie ton réseau et réessaie.");
+      return;
+    }
 
     if (res.status === 409) {
       const body = (await res.json().catch(() => ({}))) as {
@@ -204,190 +220,191 @@ export function RechercheForm({
 
     const data = (await res.json()) as { id?: string; resubmitted?: boolean };
     if (!data.id) {
-      toast.error("Erreur inattendue");
+      toast.error("Quelque chose s'est mal passé. Réessaie dans un instant.");
       return;
     }
     void notify("reservation_created", data.id);
-    toast.success(data.resubmitted ? "Demande renouvelée !" : "Demande envoyée !");
+    tap(30);
+    toast.success(
+      data.resubmitted ? "Demande renouvelée !" : `Demande envoyée à ${t.conducteur_prenom} !`,
+      { description: "Tu seras prévenu dès sa réponse. Retrouve-la sur ton accueil." },
+    );
     router.push("/dashboard");
     router.refresh();
   }
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={onSearch} className="space-y-6">
-        <Section title="Ton adresse">
-          <SavedPlacesButton
-            userId={userId}
+    <div className="space-y-5">
+      <form onSubmit={onSearch} className="space-y-5" aria-label="Rechercher un trajet">
+        <Section title="Pour quel culte ?">
+          <fieldset>
+            <legend className="sr-only">Programme</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {cultes.map((c) => (
+                <label key={c.id} className={choix(culteId === c.id)}>
+                  <input
+                    type="radio"
+                    name="culte"
+                    checked={culteId === c.id}
+                    onChange={() => {
+                      setCulteId(c.id);
+                      setDate("");
+                    }}
+                    className="sr-only"
+                  />
+                  <span className="font-semibold">{c.libelle}</span>
+                  <span className="mt-0.5 text-sm text-ardoise-pale dark:text-slate-400">
+                    {formatProgramme({ jours_semaine: c.jours_semaine, date_debut: c.date_debut, date_fin: c.date_fin, jour_semaine: c.jour_semaine })} · {c.heure.slice(0, 5)}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </Section>
+
+        <Section title="Quand ?">
+          {dates.length === 0 ? (
+            <p className="text-base text-ardoise-pale dark:text-slate-400">Choisis d&apos;abord un culte.</p>
+          ) : (
+            <>
+              <fieldset>
+                <legend className="sr-only">Date</legend>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {dates.map((d) => {
+                    const ds = toDateString(d);
+                    return (
+                      <label key={ds} className={cn(choix(date === ds), "items-center text-center")}>
+                        <input
+                          type="radio"
+                          name="date"
+                          checked={date === ds}
+                          onChange={() => setDate(ds)}
+                          className="sr-only"
+                        />
+                        {formatDateShort(d)}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <div className="mt-4 border-t border-creme-200 pt-4 dark:border-slate-800">
+                <label
+                  htmlFor={autreDateId}
+                  className="mb-1.5 block text-base font-medium text-ardoise-doux dark:text-slate-300"
+                >
+                  Ou choisis une autre date
+                </label>
+                <input
+                  id={autreDateId}
+                  type="date"
+                  min={todayStr}
+                  value={autreDate ? date : ""}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="min-h-11 w-full rounded-bouton border border-creme-300 bg-white px-3 py-2 text-base text-ardoise focus:border-emeraude-700 focus:outline-none focus:ring-2 focus:ring-emeraude-700/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+                {autreDate && (
+                  <p className="mt-2 text-sm text-emeraude-texte dark:text-emerald-400">
+                    Date choisie : {formatDateShort(new Date(`${date}T12:00:00`))}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+
+          <fieldset className="mt-4">
+            <legend className="mb-1.5 text-base font-medium text-ardoise-doux dark:text-slate-300">Sens</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["aller", "retour"] as const).map((s) => (
+                <label key={s} className={cn(choix(sens === s), "items-center text-center")}>
+                  <input
+                    type="radio"
+                    name="sens"
+                    checked={sens === s}
+                    onChange={() => setSens(s)}
+                    className="sr-only"
+                  />
+                  {s === "aller" ? "Aller" : "Retour"}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </Section>
+
+        <Section title="D'où pars-tu ?">
+          <label
+            htmlFor={adresseId}
+            className="mb-1.5 block text-base font-medium text-ardoise-doux dark:text-slate-300"
+          >
+            Ton adresse
+          </label>
+          <AddressAutocomplete
+            id={adresseId}
+            ariaDescribedBy={adresseAideId}
             value={adresse}
             onChange={setAdresse}
+            placeholder="Saisis ton adresse de domicile"
           />
+          <p id={adresseAideId} className="mt-1 text-sm text-ardoise-pale dark:text-slate-400">
+            Tape quelques mots puis choisis ton adresse dans la liste.
+          </p>
           {recentAddresses && recentAddresses.length > 0 && (
-            <div className="mb-3">
-              <p className="mb-1.5 text-xs text-slate-500 dark:text-slate-400">Récents</p>
+            <div className="mt-3">
+              <p className="mb-1.5 text-sm text-ardoise-pale dark:text-slate-400">Adresses récentes</p>
               <div className="flex flex-wrap gap-2">
                 {recentAddresses.map((addr) => (
                   <button
                     key={addr}
                     type="button"
                     onClick={async () => {
-                      const results = await geocodeAddress(addr);
-                      if (results.length > 0) setAdresse(results[0]);
+                      const found = await geocodeAddress(addr);
+                      if (found.length > 0) setAdresse(found[0]);
+                      else toast.error("Cette adresse n'a pas été retrouvée. Tape-la à nouveau.");
                     }}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs hover:border-slate-300 hover:bg-slate-50 transition dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+                    className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-pastille border border-creme-300 bg-white px-3 text-sm text-ardoise transition hover:border-emeraude-300 hover:bg-creme-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                   >
-                    <History className="size-3 shrink-0" />
+                    <History className="size-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{addr}</span>
                   </button>
                 ))}
               </div>
             </div>
           )}
-          <AddressAutocomplete
-            value={adresse}
-            onChange={setAdresse}
-            placeholder="Saisis ton adresse de domicile"
-          />
-        </Section>
-
-        <Section title="Programme">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {cultes.map((c) => (
-              <label
-                key={c.id}
-                className={`cursor-pointer rounded-lg border px-3 py-3 text-sm transition ${
-                  culteId === c.id
-                    ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40"
-                    : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="culte"
-                  checked={culteId === c.id}
-                  onChange={() => {
-                    setCulteId(c.id);
-                    setDate("");
-                  }}
-                  className="sr-only"
-                />
-                <div className="font-medium">{c.libelle}</div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  {formatProgramme({ jours_semaine: c.jours_semaine, date_debut: c.date_debut, date_fin: c.date_fin, jour_semaine: c.jour_semaine })} · {c.heure.slice(0, 5)}
-                </div>
-              </label>
-            ))}
+          <div className="mt-3">
+            <SavedPlacesButton userId={userId} value={adresse} onChange={setAdresse} />
           </div>
         </Section>
 
-        <Section title="Sens">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(["aller", "retour"] as const).map((s) => (
-              <label
-                key={s}
-                className={`cursor-pointer rounded-lg border px-3 py-2 text-center text-sm transition ${
-                  sens === s
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                    : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="sens"
-                  checked={sens === s}
-                  onChange={() => setSens(s)}
-                  className="sr-only"
-                />
-                {s === "aller" ? "Aller" : "Retour"}
-              </label>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="Date">
-          {dates.length === 0 ? (
-            <p className="text-sm text-slate-500">Choisis d&apos;abord un programme.</p>
-          ) : (
-            <>
-              <div className="grid gap-2 sm:grid-cols-4">
-                {dates.map((d) => {
-                  const ds = toDateString(d);
-                  return (
-                    <label
-                      key={ds}
-                      className={`cursor-pointer rounded-lg border px-3 py-2 text-center text-sm transition ${
-                        date === ds
-                          ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                          : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-500"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="date"
-                        checked={date === ds}
-                        onChange={() => setDate(ds)}
-                        className="sr-only"
-                      />
-                      {formatDateShort(d)}
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Ou choisis une autre date
-                </label>
-                <input
-                  type="date"
-                  min={todayStr}
-                  value={
-                    date && !dates.some((d) => toDateString(d) === date) ? date : ""
-                  }
-                  onChange={(e) => setDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-500"
-                />
-                {date && !dates.some((d) => toDateString(d) === date) && (
-                  <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">
-                    Date sélectionnée : {formatDateShort(new Date(`${date}T12:00:00`))}
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-        </Section>
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition active:scale-95 transition-transform dark:bg-emerald-600 dark:hover:bg-emerald-500"
-        >
-          {loading ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+        <Button type="submit" size="lg" fullWidth loading={loading}>
+          {!loading && <Search className="size-5" aria-hidden="true" />}
           Rechercher
-        </button>
+        </Button>
       </form>
 
-      {results !== null && (
-        <div ref={resultsRef} className="scroll-mt-4">
-          <Resultats
-            userId={userId}
-            results={results}
-            adresse={adresse}
-            onReserve={reserver}
-            reserving={reserving}
-            conducteurRatings={conducteurRatings}
-          />
-        </div>
-      )}
-
-      {results !== null && results.length === 0 && adresse && culteId && date && (
-        <PublierDemande
-          adresse={adresse}
-          culteId={culteId}
-          date={date}
-          sens={sens}
-        />
-      )}
+      <p role="status" className="sr-only">
+        {results === null
+          ? ""
+          : results.some((r) => (r.places_restantes ?? 0) > 0)
+            ? `${results.filter((r) => (r.places_restantes ?? 0) > 0).length} trajet(s) avec de la place.`
+            : "Pas encore de place pour ce culte."}
+      </p>
+      <div>
+        {results !== null && (
+          <div ref={resultsRef} className="scroll-mt-4">
+            <Resultats
+              userId={userId}
+              results={results}
+              adresse={adresse}
+              culteId={culteId}
+              date={date}
+              sens={sens}
+              onReserve={reserver}
+              reserving={reserving}
+              conducteurRatings={conducteurRatings}
+            />
+          </div>
+        )}
+      </div>
 
       {fullDialog !== null && (
         <InstanceFullDialog
@@ -416,16 +433,22 @@ export function RechercheForm({
   );
 }
 
-function PublierDemande({
+/**
+ * Publication d'une demande de passager (`/api/demandes`) quand aucune place
+ * n'est disponible : les conducteurs sont prévenus.
+ */
+export function PublierDemande({
   adresse,
   culteId,
   date,
   sens,
+  onPublished,
 }: {
   adresse: GeocodeResult;
   culteId: string;
   date: string;
   sens: Sens;
+  onPublished?: () => void;
 }) {
   const router = useRouter();
   const [publishing, setPublishing] = useState(false);
@@ -453,50 +476,33 @@ function PublierDemande({
         return;
       }
       setPublished(true);
-      toast.success("Demande publiée. Les conducteurs ont été prévenus.");
+      onPublished?.();
+      tap(30);
+      toast.success("C'est noté ! Les conducteurs sont prévenus.");
       setTimeout(() => router.push("/dashboard"), 1500);
     } catch {
-      toast.error("Erreur réseau");
+      toast.error("Pas de connexion. Vérifie ton réseau et réessaie.");
       setPublishing(false);
     }
   }
 
   if (published) {
     return (
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/40">
-        <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
-          ✅ Ta demande est publiée
-        </p>
-        <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300">
-          Tu seras notifié dès qu&apos;un conducteur peut t&apos;aider.
-        </p>
-      </div>
+      <p
+        role="status"
+        className="inline-flex items-center gap-2 rounded-bouton bg-succes-fond px-4 py-3 text-base font-medium text-succes-texte dark:bg-emerald-950/40 dark:text-emerald-300"
+      >
+        <Check className="size-5" aria-hidden="true" />
+        Ta demande est publiée.
+      </p>
     );
   }
 
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
-      <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-        Personne ne passe encore par chez toi 😕
-      </p>
-      <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
-        Publie ta demande pour que les conducteurs ICC Metz soient prévenus.
-        Si quelqu&apos;un peut t&apos;aider, tu seras notifié.
-      </p>
-      <button
-        type="button"
-        onClick={publier}
-        disabled={publishing}
-        className="mt-3 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50 transition"
-      >
-        {publishing ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          "📢"
-        )}
-        Publier ma demande
-      </button>
-    </div>
+    <Button onClick={publier} loading={publishing}>
+      {!publishing && <Megaphone className="size-5" aria-hidden="true" />}
+      Demande quand même
+    </Button>
   );
 }
 
@@ -504,6 +510,9 @@ function Resultats({
   userId,
   results,
   adresse,
+  culteId,
+  date,
+  sens,
   onReserve,
   reserving,
   conducteurRatings,
@@ -511,6 +520,9 @@ function Resultats({
   userId: string;
   results: TrajetCompatible[];
   adresse: GeocodeResult | null;
+  culteId: string;
+  date: string;
+  sens: Sens;
   onReserve: (t: TrajetCompatible) => void;
   reserving: string | null;
   conducteurRatings?: Record<string, ConducteurRating>;
@@ -520,30 +532,34 @@ function Resultats({
   const dansZone = avecPlace.filter((r) => r.dans_zone);
   const horsZone = avecPlace.filter((r) => !r.dans_zone).slice(0, 3);
   const completsCount = results.length - avecPlace.length;
-
-  if (results.length === 0) {
-    return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900">
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Aucun trajet trouvé pour cette date.
-        </p>
-        <p className="mt-1 text-xs text-slate-500">
-          Essaie une autre date, ou un autre programme.
-        </p>
-      </div>
-    );
-  }
+  const [publie, setPublie] = useState(false);
 
   if (avecPlace.length === 0) {
     return (
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center dark:border-amber-800 dark:bg-amber-950/30">
-        <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-          Tous les trajets de cette date sont complets
-        </p>
-        <p className="mt-1 text-xs text-amber-800 dark:text-amber-300/90">
-          {results.length} trajet{results.length > 1 ? "s ont été proposés" : " a été proposé"}, mais plus aucune place n&apos;est disponible. Essaie une autre date ou propose toi-même un trajet.
-        </p>
-      </div>
+      <Card>
+        <EmptyState
+          icon={publie ? <Check className="size-8" /> : <CarFront className="size-8" />}
+          title={publie ? "C'est noté !" : "Pas encore de place pour ce culte."}
+          description={
+            publie
+              ? "On prévient les conducteurs. Tu recevras un message dès que quelqu'un peut t'aider."
+              : results.length > 0
+                ? `${results.length} trajet${results.length > 1 ? "s sont" : " est"} déjà complet${results.length > 1 ? "s" : ""}. Demande quand même, on prévient les conducteurs.`
+                : "Demande quand même, on prévient les conducteurs."
+          }
+          action={
+            adresse && culteId && date ? (
+              <PublierDemande
+                adresse={adresse}
+                culteId={culteId}
+                date={date}
+                sens={sens}
+                onPublished={() => setPublie(true)}
+              />
+            ) : undefined
+          }
+        />
+      </Card>
     );
   }
 
@@ -553,23 +569,14 @@ function Resultats({
 
   return (
     <div className="space-y-4">
-      {adresse && (
-        <Map
-          center={[adresse.lng, adresse.lat]}
-          zoom={12}
-          markers={markers}
-          className="h-64 w-full rounded-xl overflow-hidden"
-        />
-      )}
-
       {dansZone.length > 0 ? (
-        <>
-          <h2 className="text-sm font-medium text-slate-700 dark:text-slate-300">
+        <section aria-labelledby="resultats-zone" className="space-y-3">
+          <h2 id="resultats-zone" className="text-xl font-bold tracking-tight text-ardoise dark:text-slate-100">
             {dansZone.length} trajet{dansZone.length > 1 ? "s" : ""} sur ton chemin
           </h2>
           <ul className="space-y-3">
             {dansZone.map((t) => (
-              <TrajetItem
+              <TrajetCard
                 key={t.trajet_instance_id}
                 trajet={t}
                 ownTrip={isOwnTrip(t.conducteur_id, userId)}
@@ -579,25 +586,27 @@ function Resultats({
               />
             ))}
           </ul>
-        </>
+        </section>
       ) : (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-          <p className="font-medium">Aucun trajet ne passe directement par chez toi.</p>
-          <p className="mt-1">
-            Voici les conducteurs les plus proches qui pourraient peut-être faire un détour.
-            Le conducteur reste libre d&apos;accepter ou refuser.
-          </p>
+        <div className="flex items-start gap-3 rounded-carte border border-corail-200 bg-corail-50 p-4 text-base text-ardoise dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-slate-100">
+          <Route className="mt-0.5 size-5 shrink-0 text-corail-texte dark:text-orange-300" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">Personne ne passe juste devant chez toi.</p>
+            <p className="mt-1 text-sm text-ardoise-doux dark:text-slate-300">
+              Voici les conducteurs les plus proches. Ils peuvent faire un petit détour : demande-leur, ils restent libres de répondre.
+            </p>
+          </div>
         </div>
       )}
 
       {horsZone.length > 0 && (
-        <>
-          <h2 className="text-sm font-medium text-slate-700 pt-2 dark:text-slate-300">
-            {dansZone.length > 0 ? "Trajets plus éloignés" : "Trajets les plus proches"}
+        <section aria-labelledby="resultats-hors-zone" className="space-y-3">
+          <h2 id="resultats-hors-zone" className="pt-2 text-xl font-bold tracking-tight text-ardoise dark:text-slate-100">
+            {dansZone.length > 0 ? "Un peu plus loin" : "Les plus proches de chez toi"}
           </h2>
           <ul className="space-y-3">
             {horsZone.map((t) => (
-              <TrajetItem
+              <TrajetCard
                 key={t.trajet_instance_id}
                 trajet={t}
                 ownTrip={isOwnTrip(t.conducteur_id, userId)}
@@ -608,94 +617,24 @@ function Resultats({
               />
             ))}
           </ul>
-        </>
+        </section>
       )}
 
       {completsCount > 0 && (
-        <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
-          {completsCount} trajet{completsCount > 1 ? "s" : ""} complet
-          {completsCount > 1 ? "s" : ""} non affiché{completsCount > 1 ? "s" : ""}.
+        <p className="text-sm text-ardoise-pale dark:text-slate-400">
+          {completsCount} autre{completsCount > 1 ? "s" : ""} trajet{completsCount > 1 ? "s" : ""} déjà complet{completsCount > 1 ? "s" : ""}.
         </p>
       )}
-    </div>
-  );
-}
 
-function TrajetItem({
-  trajet,
-  ownTrip,
-  onReserve,
-  reserving,
-  outOfZone,
-  rating,
-}: {
-  trajet: TrajetCompatible;
-  ownTrip: boolean;
-  onReserve: (t: TrajetCompatible) => void;
-  reserving: string | null;
-  outOfZone?: boolean;
-  rating?: ConducteurRating;
-}) {
-  // Valeur live (comptage hors RLS) : passe à 0 si le trajet se remplit
-  // pendant que la page est ouverte → bouton « Complet » désactivé.
-  const [placesRestantes, setPlacesRestantes] = useState(trajet.places_restantes);
-
-  return (
-    <li
-      className={`rounded-xl border bg-white p-4 dark:bg-slate-900 ${
-        outOfZone
-          ? "border-amber-200 dark:border-amber-800"
-          : "border-slate-200 dark:border-slate-700"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Avatar
-              userId={trajet.conducteur_id}
-              photoUrl={trajet.conducteur_photo_url}
-              prenom={trajet.conducteur_prenom}
-              nom=""
-              size="sm"
-            />
-            <span className="font-medium">{trajet.conducteur_prenom}</span>
-            {rating && rating.count > 0 && (
-              <ProfileRatingBadge avg={rating.avg} count={rating.count} size="sm" />
-            )}
-            {outOfZone && (
-              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                hors zone
-              </span>
-            )}
-          </div>
-          <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-            <MapPin className="size-3" />
-            <span className="truncate">{trajet.depart_adresse}</span>
-          </div>
-          <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            Départ à <strong>{trajet.heure_depart.slice(0, 5)}</strong>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-3 text-xs">
-            <PlacesRestantesLive
-              trajetInstanceId={trajet.trajet_instance_id}
-              placesTotal={trajet.places_total}
-              initialPlacesRestantes={trajet.places_restantes}
-              onChange={setPlacesRestantes}
-            />
-            <span className={outOfZone ? "text-amber-700 dark:text-amber-300" : "text-slate-500"}>
-              {formatDetour(trajet.detour_km)}
-            </span>
-          </div>
-        </div>
-        <DemanderButton
-          placesRestantes={placesRestantes}
-          loading={reserving === trajet.trajet_instance_id}
-          busy={reserving !== null}
-          ownTrip={ownTrip}
-          onClick={() => onReserve(trajet)}
+      {adresse && (
+        <Map
+          center={[adresse.lng, adresse.lat]}
+          zoom={12}
+          markers={markers}
+          className="h-56 w-full overflow-hidden rounded-carte"
         />
-      </div>
-    </li>
+      )}
+    </div>
   );
 }
 
@@ -708,40 +647,88 @@ function InstanceFullDialog({
   onClose: () => void;
   onReserveAlternative: (alt: TrajetAlternative) => void;
 }) {
-  const router = useRouter();
+  const titreId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Focus dans la boîte à l'ouverture (rendu à l'élément d'origine à la
+  // fermeture), Tab reste dans la boîte, Échap ferme.
+  useEffect(() => {
+    const precedent = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+        "button:not([disabled]), a[href], input:not([disabled])",
+      );
+      if (focusables.length === 0) return;
+      const premier = focusables[0];
+      const dernier = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === premier) {
+        e.preventDefault();
+        dernier.focus();
+      } else if (!e.shiftKey && document.activeElement === dernier) {
+        e.preventDefault();
+        premier.focus();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      precedent?.focus?.();
+    };
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center bg-black/50 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 shadow-xl">
-        <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titreId}
+        className="w-full max-w-lg rounded-carte bg-white shadow-flottante dark:bg-slate-900"
+      >
+        <div className="flex items-start justify-between border-b border-creme-200 px-5 py-4 dark:border-slate-800">
           <div>
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
-              Ce trajet est complet
+            <p id={titreId} className="text-lg font-semibold text-ardoise dark:text-slate-100">
+              Oups, ce trajet vient d&apos;être complet
             </p>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Toutes les places ont été prises. Voici des alternatives.
+            <p className="mt-0.5 text-base text-ardoise-pale dark:text-slate-400">
+              {alternatives.length > 0
+                ? "D'autres conducteurs ont encore de la place :"
+                : "Toutes les places ont été prises."}
             </p>
           </div>
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
-            className="ml-4 shrink-0 rounded-md p-1 text-slate-400 hover:text-slate-600 transition dark:text-slate-500 dark:hover:text-slate-300"
+            className="-mr-2 ml-4 inline-flex size-11 shrink-0 items-center justify-center rounded-bouton text-ardoise-pale transition hover:bg-creme-100 hover:text-ardoise dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             aria-label="Fermer"
           >
-            <X className="size-5" />
+            <X className="size-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="px-5 py-4 space-y-3 max-h-96 overflow-y-auto">
+        <div className="max-h-96 space-y-3 overflow-y-auto px-5 py-4">
           {alternatives.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Aucune alternative disponible pour ce créneau.
+            <p className="text-base text-ardoise-pale dark:text-slate-400">
+              Pas d&apos;autre trajet pour ce créneau. Essaie une autre date.
             </p>
           ) : (
             alternatives.map((alt) => (
               <div
                 key={alt.trajet_instance_id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3"
+                className="flex items-center justify-between gap-3 rounded-bouton border border-creme-200 bg-creme-50 p-3 dark:border-slate-700 dark:bg-slate-800"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -752,43 +739,35 @@ function InstanceFullDialog({
                       nom=""
                       size="sm"
                     />
-                    <span className="font-medium text-sm">{alt.conducteur_prenom}</span>
+                    <span className="text-base font-semibold">{alt.conducteur_prenom}</span>
+                    <span className="text-sm text-ardoise-pale dark:text-slate-400">
+                      {alt.heure_depart.slice(0, 5)}
+                    </span>
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                    <MapPin className="size-3 shrink-0" />
+                  <div className="mt-0.5 flex items-center gap-1 text-sm text-ardoise-pale dark:text-slate-400">
+                    <MapPin className="size-4 shrink-0" aria-hidden="true" />
                     <span className="truncate">{alt.depart_adresse}</span>
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-300">
-                      <Users className="size-3" /> {alt.places_restantes} place
+                  <div className="mt-1 flex flex-wrap gap-3 text-sm text-ardoise-doux dark:text-slate-300">
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="size-4" aria-hidden="true" /> {alt.places_restantes} place
                       {alt.places_restantes > 1 ? "s" : ""}
                     </span>
-                    <span className="text-slate-500">🛣️ {formatDetour(alt.detour_km)} de détour</span>
+                    <span>Détour : {formatDetour(alt.detour_km)}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onReserveAlternative(alt)}
-                  className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700 transition dark:hover:bg-emerald-500"
-                >
+                <Button size="sm" onClick={() => onReserveAlternative(alt)}>
                   Demander
-                </button>
+                </Button>
               </div>
             ))
           )}
         </div>
 
-        <div className="border-t border-slate-100 dark:border-slate-800 px-5 py-3">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              router.push("/trajets/recherche");
-            }}
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-700 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-          >
-            Voir tous les trajets disponibles
-          </button>
+        <div className="border-t border-creme-200 px-5 py-3 dark:border-slate-800">
+          <Button variant="secondaire" fullWidth onClick={onClose}>
+            Revenir aux résultats
+          </Button>
         </div>
       </div>
     </div>
@@ -797,9 +776,9 @@ function InstanceFullDialog({
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-      <h2 className="mb-3 text-sm font-medium text-slate-700 dark:text-slate-300">{title}</h2>
+    <Card className="p-5">
+      <h2 className="mb-3 text-lg font-semibold text-ardoise dark:text-slate-100">{title}</h2>
       {children}
-    </div>
+    </Card>
   );
 }

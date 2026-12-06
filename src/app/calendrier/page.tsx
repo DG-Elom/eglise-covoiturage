@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
+import { BottomNav } from "@/components/bottom-nav";
+import { LienSignalerBug } from "@/components/bug-report-button";
 import { chargerIdentites } from "@/lib/profils-publics";
 import {
   CalendrierView,
@@ -116,8 +118,8 @@ export default async function CalendrierPage() {
         isAdmin={!!profile.is_admin}
       />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
-        <p className="mb-6 text-sm text-slate-600 dark:text-slate-400">
-          Vue mensuelle de tes trajets et réservations.
+        <p className="mb-6 text-base text-ardoise-pale dark:text-slate-400">
+          Tes trajets du mois, d&apos;un coup d&apos;œil. Touche un jour pour voir le détail.
         </p>
         <CalendrierView
           trajets={mesTrajets}
@@ -125,7 +127,12 @@ export default async function CalendrierPage() {
           initialYear={now.getFullYear()}
           initialMonth={now.getMonth()}
         />
+
+        <div className="mt-8 flex justify-center sm:hidden">
+          <LienSignalerBug />
+        </div>
       </main>
+      <BottomNav peutConduire={peutConduire} peutVoyager={peutVoyager} />
     </>
   );
 }
