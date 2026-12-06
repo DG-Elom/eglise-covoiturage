@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ROLE_OPTIONS,
+  TELEPHONE_FR_PATTERN,
   erreurVoiture,
   erreursIdentite,
   profilAInserer,
@@ -20,6 +21,29 @@ describe("onboarding", () => {
     expect(telephoneValide("0612345678")).toBe(true);
     expect(telephoneValide("+33 6 12 34 56 78")).toBe(true);
     expect(telephoneValide("12345")).toBe(false);
+  });
+
+  it("accepte les séparateurs courants et refuse les numéros mal formés", () => {
+    for (const ok of [
+      "+33612345678",
+      "+336 12 34 56 78",
+      "0033 6 12 34 56 78",
+      "06.12.34.56.78",
+      "06-12-34-56-78",
+      " 06 12 34 56 78 ",
+    ]) {
+      expect(telephoneValide(ok), ok).toBe(true);
+    }
+    for (const ko of ["0012345678", "061234567", "06123456789", "+44 7911 123456", "06 12 34 56 7a", "+33 06 12 34 56 78"]) {
+      expect(telephoneValide(ko), ko).toBe(false);
+    }
+  });
+
+  it("partage la même règle avec l'attribut HTML pattern (drapeau v)", () => {
+    const html = new RegExp(`^(?:${TELEPHONE_FR_PATTERN})$`, "v");
+    expect(html.test("+33 6 12 34 56 78")).toBe(true);
+    expect(html.test("06-12-34-56-78")).toBe(true);
+    expect(html.test("12345")).toBe(false);
   });
 
   it("nomme chaque champ manquant ou invalide de l'écran « Qui es-tu ? »", () => {

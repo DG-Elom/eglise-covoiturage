@@ -34,6 +34,7 @@ import { InviteFriend } from "@/components/invite-friend";
 import { CharteText } from "@/components/charte";
 import { Button, Card, Field, Input, Label, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { TELEPHONE_FR_PATTERN } from "@/lib/onboarding";
 import type { Database } from "@/lib/supabase/types";
 import { dateCharte } from "./date-charte";
 
@@ -59,7 +60,7 @@ type Profile = {
   emergency_contact_phone: string | null;
 };
 
-const PHONE_PATTERN = "^(\\+33|0033|0)[1-9](\\s?\\d{2}){4}$";
+const PHONE_PATTERN = `^${TELEPHONE_FR_PATTERN}$`;
 const PHONE_TITLE = "Numéro français à 10 chiffres (ex : 06 12 34 56 78)";
 /** Contact d'urgence : souple (numéro étranger accepté), pour ne jamais bloquer l'enregistrement du profil. */
 // Parenthèses et tiret échappés : l'attribut `pattern` est compilé avec le drapeau `v`.

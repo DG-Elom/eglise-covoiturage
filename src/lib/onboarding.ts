@@ -12,8 +12,14 @@ export const ROLE_OPTIONS: { value: Role; titre: string; detail: string }[] = [
   { value: "les_deux", titre: "Les deux", detail: "Selon les semaines." },
 ];
 
-/** Même règle que l'ancien champ `pattern` : numéro français à 10 chiffres. */
-const TELEPHONE_FR = /^(\+33|0033|0)[1-9](\s?\d{2}){4}$/;
+/**
+ * Numéro français à 10 chiffres : 06 12 34 56 78, 0612345678, +33 6 12 34 56 78,
+ * 0033…, avec ou sans espaces, points ou tirets. Le numéro est stocké tel que saisi
+ * (comme avant) ; l'envoi de SMS le normalise (normalizeFrPhone).
+ * Chaîne utilisable aussi dans l'attribut HTML `pattern` (tiret échappé pour le drapeau `v`).
+ */
+export const TELEPHONE_FR_PATTERN = "(\\+33|0033|0)[\\s.\\-]?[1-9]([\\s.\\-]?\\d{2}){4}";
+const TELEPHONE_FR = new RegExp(`^${TELEPHONE_FR_PATTERN}$`, "u");
 
 export function telephoneValide(telephone: string): boolean {
   return TELEPHONE_FR.test(telephone.trim());
