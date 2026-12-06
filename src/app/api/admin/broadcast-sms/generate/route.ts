@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { generateSms, type SmsTon } from "@/lib/ai/generate-sms";
+import {
+  generateSms,
+  smsGenerationUserError,
+  type SmsTon,
+} from "@/lib/ai/generate-sms";
 
 const VALID_TONS: SmsTon[] = ["info", "encouragement", "urgent"];
 
@@ -51,6 +55,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[broadcast-sms/generate] error", msg);
-    return NextResponse.json({ error: "generation_failed" }, { status: 500 });
+    return NextResponse.json({ error: smsGenerationUserError(e) }, { status: 500 });
   }
 }

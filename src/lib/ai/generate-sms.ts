@@ -1,5 +1,6 @@
 import "server-only";
 import { GoogleGenAI } from "@google/genai";
+import { resolveGeminiSmsModel } from "@/lib/ai/sms-generation";
 
 const SYSTEM_PROMPT = `Tu es l'assistant d'une eglise chretienne (ICC Metz) qui anime un service de covoiturage entre fideles.
 
@@ -21,6 +22,8 @@ export type GenerateSmsArgs = {
   targetLabel: string;
 };
 
+export { DEFAULT_GEMINI_SMS_MODEL, resolveGeminiSmsModel, smsGenerationUserError } from "@/lib/ai/sms-generation";
+
 export async function generateSms(args: GenerateSmsArgs): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -36,7 +39,7 @@ export async function generateSms(args: GenerateSmsArgs): Promise<string> {
     `Genere le SMS (155 caracteres maximum).`;
 
   const result = await ai.models.generateContent({
-    model: "gemini-3.1-flash-lite-preview",
+    model: resolveGeminiSmsModel(),
     contents: `${SYSTEM_PROMPT}\n\n${userPrompt}`,
   });
 
