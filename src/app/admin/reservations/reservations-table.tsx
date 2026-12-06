@@ -7,6 +7,7 @@ import { Calendar, Search, Check, X, Trash2, Eye } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/avatar";
 import { confirmToast } from "@/lib/confirm";
+import { displayName } from "@/lib/display-name";
 import { ReservationDetailDialog } from "./reservation-detail-dialog";
 
 const STATUT_BADGE: Record<string, string> = {
@@ -81,6 +82,146 @@ function relativeDate(iso: string): string {
   if (days === 1) return "Hier";
   if (days < 30) return `Il y a ${days} j`;
   return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
+function ReservationActions({
+  isLoading,
+  onDetail,
+  onForce,
+  onDelete,
+}: {
+  isLoading: boolean;
+  onDetail: () => void;
+  onForce: (statut: "accepted" | "refused" | "cancelled") => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <button
+        type="button"
+        title="Détails"
+        aria-label="Voir le détail de la réservation"
+        onClick={onDetail}
+        className="rounded p-1 text-slate-600 hover:bg-slate-100 transition dark:text-slate-300 dark:hover:bg-slate-800"
+      >
+        <Eye className="size-4" />
+      </button>
+      <button
+        type="button"
+        title="Forcer acceptée"
+        disabled={isLoading}
+        onClick={() => onForce("accepted")}
+        className="rounded p-1 text-emerald-600 hover:bg-emerald-50 disabled:opacity-40 transition dark:hover:bg-emerald-950/40"
+      >
+        <Check className="size-4" />
+      </button>
+      <button
+        type="button"
+        title="Forcer refusée"
+        disabled={isLoading}
+        onClick={() => onForce("refused")}
+        className="rounded p-1 text-red-500 hover:bg-red-50 disabled:opacity-40 transition dark:hover:bg-red-950/40"
+      >
+        <X className="size-4" />
+      </button>
+      <button
+        type="button"
+        title="Forcer annulée"
+        disabled={isLoading}
+        onClick={() => onForce("cancelled")}
+        className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-40 transition dark:hover:bg-slate-800"
+      >
+        <span className="text-[10px] font-medium">Annul.</span>
+      </button>
+      <button
+        type="button"
+        title="Supprimer"
+        disabled={isLoading}
+        onClick={onDelete}
+        className="rounded p-1 text-red-600 hover:bg-red-50 disabled:opacity-40 transition dark:hover:bg-red-950/40"
+      >
+        <Trash2 className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function ReservationCard({
+  r,
+  isLoading,
+  onDetail,
+  onForce,
+  onDelete,
+}: {
+  r: Reservation;
+  isLoading: boolean;
+  onDetail: () => void;
+  onForce: (statut: "accepted" | "refused" | "cancelled") => void;
+  onDelete: () => void;
+}) {
+  const conducteur = r.trajets_instances?.trajets?.conducteur ?? null;
+  const instance = r.trajets_instances;
+  const trajet = instance?.trajets ?? null;
+  const dateLabel = instance
+    ? new Date(instance.date).toLocaleDateString("fr-FR", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      })
+    : "—";
+
+  return (
+    <li
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("button, a")) return;
+        onDetail();
+      }}
+      className="flex cursor-pointer flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <Avatar
+          userId={r.passager?.id}
+          photoUrl={r.passager?.photo_url}
+          prenom={r.passager?.prenom}
+          nom={r.passager?.nom}
+          size="sm"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium text-slate-900 dark:text-slate-100">
+            {r.passager ? displayName(r.passager.prenom, r.passager.nom) : "—"}
+          </div>
+          <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+            Conducteur :{" "}
+            {conducteur ? displayName(conducteur.prenom, conducteur.nom) : "—"}
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${STATUT_BADGE[r.statut] ?? ""}`}
+            >
+              {STATUT_LABEL[r.statut] ?? r.statut}
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${SENS_BADGE[r.sens] ?? ""}`}
+            >
+              {r.sens === "aller" ? "Aller" : "Retour"}
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {dateLabel} · {trajet?.heure_depart?.slice(0, 5) ?? "—"}
+            </span>
+          </div>
+          <div className="mt-0.5 truncate text-xs text-slate-400 dark:text-slate-500">
+            {r.pickup_adresse}
+          </div>
+        </div>
+      </div>
+      <ReservationActions
+        isLoading={isLoading}
+        onDetail={onDetail}
+        onForce={onForce}
+        onDelete={onDelete}
+      />
+    </li>
+  );
 }
 
 export function ReservationsTable({ reservations }: { reservations: Reservation[] }) {
@@ -199,7 +340,20 @@ export function ReservationsTable({ reservations }: { reservations: Reservation[
           Aucune réservation trouvée.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+        <>
+        <ul className="space-y-2 sm:hidden">
+          {filtered.map((r) => (
+            <ReservationCard
+              key={r.id}
+              r={r}
+              isLoading={loadingId === r.id}
+              onDetail={() => setDetailId(r.id)}
+              onForce={(statut) => forceStatut(r.id, statut)}
+              onDelete={() => supprimer(r.id)}
+            />
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block dark:border-slate-700 dark:bg-slate-900">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50 text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
@@ -246,7 +400,9 @@ export function ReservationsTable({ reservations }: { reservations: Reservation[
                           size="xs"
                         />
                         <span>
-                          {r.passager?.prenom} {r.passager?.nom}
+                          {r.passager
+                            ? displayName(r.passager.prenom, r.passager.nom)
+                            : "—"}
                         </span>
                       </div>
                     </td>
@@ -262,7 +418,7 @@ export function ReservationsTable({ reservations }: { reservations: Reservation[
                             size="xs"
                           />
                           <span>
-                            {conducteur.prenom} {conducteur.nom}
+                            {displayName(conducteur.prenom, conducteur.nom)}
                           </span>
                         </div>
                       ) : (
@@ -309,53 +465,12 @@ export function ReservationsTable({ reservations }: { reservations: Reservation[
                     </td>
 
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          title="Détails"
-                          aria-label="Voir le détail de la réservation"
-                          onClick={() => setDetailId(r.id)}
-                          className="rounded p-1 text-slate-600 hover:bg-slate-100 transition dark:text-slate-300 dark:hover:bg-slate-800"
-                        >
-                          <Eye className="size-4" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Forcer acceptée"
-                          disabled={isLoading}
-                          onClick={() => forceStatut(r.id, "accepted")}
-                          className="rounded p-1 text-emerald-600 hover:bg-emerald-50 disabled:opacity-40 transition dark:hover:bg-emerald-950/40"
-                        >
-                          <Check className="size-4" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Forcer refusée"
-                          disabled={isLoading}
-                          onClick={() => forceStatut(r.id, "refused")}
-                          className="rounded p-1 text-red-500 hover:bg-red-50 disabled:opacity-40 transition dark:hover:bg-red-950/40"
-                        >
-                          <X className="size-4" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Forcer annulée"
-                          disabled={isLoading}
-                          onClick={() => forceStatut(r.id, "cancelled")}
-                          className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-40 transition dark:hover:bg-slate-800"
-                        >
-                          <span className="text-[10px] font-medium">Annul.</span>
-                        </button>
-                        <button
-                          type="button"
-                          title="Supprimer"
-                          disabled={isLoading}
-                          onClick={() => supprimer(r.id)}
-                          className="rounded p-1 text-red-600 hover:bg-red-50 disabled:opacity-40 transition dark:hover:bg-red-950/40"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
-                      </div>
+                      <ReservationActions
+                        isLoading={isLoading}
+                        onDetail={() => setDetailId(r.id)}
+                        onForce={(statut) => forceStatut(r.id, statut)}
+                        onDelete={() => supprimer(r.id)}
+                      />
                     </td>
                   </tr>
                 );
@@ -363,6 +478,7 @@ export function ReservationsTable({ reservations }: { reservations: Reservation[
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {detail && (

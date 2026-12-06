@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/avatar";
 import { confirmToast } from "@/lib/confirm";
 import { formatProgramme } from "@/lib/dates";
+import { displayName } from "@/lib/display-name";
 import type { TrajetRow } from "./page";
 const SENS_LABEL: Record<string, string> = {
   aller: "Aller",
@@ -113,6 +114,116 @@ function SortHeader({
       {label}
       <Icon className={`size-3 ${active ? "" : "opacity-40"}`} />
     </button>
+  );
+}
+
+function TrajetActions({
+  t,
+  isLoading,
+  onToggle,
+  onDelete,
+}: {
+  t: TrajetRow;
+  isLoading: boolean;
+  onToggle: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <Link
+        href={`/admin/trajets/${t.id}`}
+        title="Statistiques détaillées"
+        className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+      >
+        <BarChart3 className="size-4" />
+      </Link>
+      <button
+        type="button"
+        onClick={onToggle}
+        disabled={isLoading}
+        title={t.actif ? "Désactiver" : "Activer"}
+        className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
+      >
+        {t.actif ? <Ban className="size-4" /> : <CheckCircle2 className="size-4" />}
+      </button>
+      <button
+        type="button"
+        onClick={onDelete}
+        disabled={isLoading}
+        title="Supprimer"
+        className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+      >
+        <Trash2 className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function TrajetCard({
+  t,
+  futuresCount,
+  isLoading,
+  onToggle,
+  onDelete,
+}: {
+  t: TrajetRow;
+  futuresCount: number;
+  isLoading: boolean;
+  onToggle: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <li className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+      <div className="flex min-w-0 items-start gap-3">
+        <Avatar
+          userId={t.conducteur?.id}
+          photoUrl={t.conducteur?.photo_url}
+          prenom={t.conducteur?.prenom}
+          nom={t.conducteur?.nom}
+          size="sm"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate font-medium text-slate-900 dark:text-slate-100">
+              {t.conducteur
+                ? displayName(t.conducteur.prenom, t.conducteur.nom)
+                : "—"}
+            </span>
+            <ActifBadge actif={t.actif} />
+            <SensBadge sens={t.sens} />
+          </div>
+          <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+            {t.depart_adresse}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            {t.culte ? (
+              <>
+                {t.culte.libelle} ·{" "}
+                {formatProgramme({
+                  jours_semaine: t.culte.jours_semaine,
+                  date_debut: t.culte.date_debut,
+                  date_fin: t.culte.date_fin,
+                  jour_semaine: t.culte.jour_semaine,
+                })}{" "}
+                · {t.heure_depart.slice(0, 5)}
+              </>
+            ) : (
+              t.heure_depart.slice(0, 5)
+            )}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+            {t.places_total} place{t.places_total !== 1 ? "s" : ""} · {t.rayon_detour_km} km ·{" "}
+            {futuresCount} future{futuresCount !== 1 ? "s" : ""}
+          </div>
+        </div>
+      </div>
+      <TrajetActions
+        t={t}
+        isLoading={isLoading}
+        onToggle={onToggle}
+        onDelete={onDelete}
+      />
+    </li>
   );
 }
 
@@ -280,7 +391,23 @@ export function TrajetsTable({ trajets }: { trajets: TrajetRow[] }) {
           Aucun trajet trouvé.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+        <>
+        <ul className="space-y-2 sm:hidden">
+          {sorted.map((t) => {
+            const futuresCount = instancesFuturesCount(t.trajets_instances, today);
+            return (
+              <TrajetCard
+                key={t.id}
+                t={t}
+                futuresCount={futuresCount}
+                isLoading={loadingId === t.id}
+                onToggle={() => toggleActif(t)}
+                onDelete={() => deleteTrajet(t)}
+              />
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block dark:border-slate-700 dark:bg-slate-900">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50 text-left text-xs text-slate-500 uppercase tracking-wide dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
@@ -348,7 +475,7 @@ export function TrajetsTable({ trajets }: { trajets: TrajetRow[] }) {
                         />
                         <span className="font-medium whitespace-nowrap">
                           {t.conducteur
-                            ? `${t.conducteur.prenom} ${t.conducteur.nom}`
+                            ? displayName(t.conducteur.prenom, t.conducteur.nom)
                             : "—"}
                         </span>
                       </div>
@@ -406,37 +533,12 @@ export function TrajetsTable({ trajets }: { trajets: TrajetRow[] }) {
                       <ActifBadge actif={t.actif} />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        <Link
-                          href={`/admin/trajets/${t.id}`}
-                          title="Statistiques détaillées"
-                          className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
-                        >
-                          <BarChart3 className="size-4" />
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => toggleActif(t)}
-                          disabled={isLoading}
-                          title={t.actif ? "Désactiver" : "Activer"}
-                          className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
-                        >
-                          {t.actif ? (
-                            <Ban className="size-4" />
-                          ) : (
-                            <CheckCircle2 className="size-4" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteTrajet(t)}
-                          disabled={isLoading}
-                          title="Supprimer"
-                          className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
-                      </div>
+                      <TrajetActions
+                        t={t}
+                        isLoading={isLoading}
+                        onToggle={() => toggleActif(t)}
+                        onDelete={() => deleteTrajet(t)}
+                      />
                     </td>
                   </tr>
                 );
@@ -451,6 +553,7 @@ export function TrajetsTable({ trajets }: { trajets: TrajetRow[] }) {
               : ""}
           </div>
         </div>
+        </>
       )}
     </div>
   );

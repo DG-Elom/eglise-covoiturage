@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/avatar";
 import { confirmToast } from "@/lib/confirm";
+import { displayName } from "@/lib/display-name";
 import {
   Search,
   ShieldCheck,
@@ -57,7 +58,7 @@ function relativeDate(iso: string): string {
   return `il y a ${Math.floor(months / 12)} an${Math.floor(months / 12) > 1 ? "s" : ""}`;
 }
 
-function ProfileRow({ profile }: { profile: Profile }) {
+function ProfileRow({ profile, variant }: { profile: Profile; variant: "row" | "card" }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
@@ -65,12 +66,12 @@ function ProfileRow({ profile }: { profile: Profile }) {
   async function toggleSuspend() {
     if (!profile.suspended) {
       const reason = window.prompt(
-        `Raison de la suspension de ${profile.prenom} ${profile.nom} (optionnel) :`,
+        `Raison de la suspension de ${displayName(profile.prenom, profile.nom)} (optionnel) :`,
       );
       if (reason === null) return;
 
       const ok = await confirmToast(
-        `Suspendre ${profile.prenom} ${profile.nom} ? Il/elle ne pourra plus accéder à l'app.`,
+        `Suspendre ${displayName(profile.prenom, profile.nom)} ? Il/elle ne pourra plus accéder à l'app.`,
         { confirmLabel: "Suspendre", destructive: true },
       );
       if (!ok) return;
@@ -92,7 +93,7 @@ function ProfileRow({ profile }: { profile: Profile }) {
       toast.success("Compte suspendu");
     } else {
       const ok = await confirmToast(
-        `Réactiver le compte de ${profile.prenom} ${profile.nom} ?`,
+        `Réactiver le compte de ${displayName(profile.prenom, profile.nom)} ?`,
         { confirmLabel: "Réactiver" },
       );
       if (!ok) return;
@@ -116,7 +117,7 @@ function ProfileRow({ profile }: { profile: Profile }) {
   async function toggleAdmin() {
     const action = profile.is_admin ? "Retirer les droits admin" : "Promouvoir admin";
     const ok = await confirmToast(
-      `${action} pour ${profile.prenom} ${profile.nom} ?`,
+      `${action} pour ${displayName(profile.prenom, profile.nom)} ?`,
       {
         confirmLabel: action,
         destructive: profile.is_admin,
@@ -141,7 +142,7 @@ function ProfileRow({ profile }: { profile: Profile }) {
 
   async function validerCompte() {
     const ok = await confirmToast(
-      `Valider le compte de ${profile.prenom} ${profile.nom} ? Il/elle aura accès aux trajets et aux réservations.`,
+      `Valider le compte de ${displayName(profile.prenom, profile.nom)} ? Il/elle aura accès aux trajets et aux réservations.`,
       { confirmLabel: "Valider" },
     );
     if (!ok) return;
@@ -163,7 +164,7 @@ function ProfileRow({ profile }: { profile: Profile }) {
 
   async function deleteProfile() {
     const ok = await confirmToast(
-      `Supprimer le profil de ${profile.prenom} ${profile.nom} ? Cette action est irréversible.`,
+      `Supprimer le profil de ${displayName(profile.prenom, profile.nom)} ? Cette action est irréversible.`,
       { confirmLabel: "Supprimer", destructive: true },
     );
     if (!ok) return;
@@ -184,65 +185,41 @@ function ProfileRow({ profile }: { profile: Profile }) {
   }
 
   const busy = loadingAction !== null;
+  const nomAffiche = displayName(profile.prenom, profile.nom);
 
-  return (
-    <tr className="border-b border-slate-100 last:border-0 hover:bg-slate-50/50 dark:border-slate-800 dark:hover:bg-slate-800/30">
-      <td className="py-3 pl-4 pr-3">
-        <div className="flex items-center gap-3">
-          <Avatar
-            userId={profile.id}
-            photoUrl={profile.photo_url}
-            prenom={profile.prenom}
-            nom={profile.nom}
-            size="sm"
-          />
-          <div className="min-w-0">
-            <div className="truncate font-medium text-slate-900 dark:text-slate-100">
-              {profile.prenom} {profile.nom}
-            </div>
-            <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-              {profile.telephone}
-            </div>
-          </div>
-        </div>
-      </td>
-      <td className="hidden px-3 py-3 sm:table-cell">
-        <span
-          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${ROLE_COLOR[profile.role]}`}
-        >
-          {ROLE_LABEL[profile.role]}
+  const badges = (
+    <>
+      <span
+        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${ROLE_COLOR[profile.role]}`}
+      >
+        {ROLE_LABEL[profile.role]}
+      </span>
+      {profile.is_admin && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <ShieldCheck className="size-3" />
+          Admin
         </span>
-      </td>
-      <td className="hidden px-3 py-3 md:table-cell">
-        {profile.is_admin && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            <ShieldCheck className="size-3" />
-            Admin
-          </span>
-        )}
-      </td>
-      <td className="hidden px-3 py-3 md:table-cell">
-        {profile.statut_compte === "en_attente" && (
-          <span className="mr-1 inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
-            <Clock className="size-3" />
-            En attente
-          </span>
-        )}
-        {profile.suspended && (
-          <span
-            className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-medium text-red-800 dark:bg-red-950/40 dark:text-red-300"
-            title={profile.suspended_reason ?? undefined}
-          >
-            <Ban className="size-3" />
-            Suspendu
-          </span>
-        )}
-      </td>
-      <td className="hidden px-3 py-3 text-xs text-slate-500 sm:table-cell dark:text-slate-400">
-        {relativeDate(profile.created_at)}
-      </td>
-      <td className="py-3 pl-3 pr-4">
-        <div className="flex items-center justify-end gap-1">
+      )}
+      {profile.statut_compte === "en_attente" && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+          <Clock className="size-3" />
+          En attente
+        </span>
+      )}
+      {profile.suspended && (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-medium text-red-800 dark:bg-red-950/40 dark:text-red-300"
+          title={profile.suspended_reason ?? undefined}
+        >
+          <Ban className="size-3" />
+          Suspendu
+        </span>
+      )}
+    </>
+  );
+
+  const actions = (
+        <div className="flex flex-wrap items-center gap-1 sm:justify-end">
           {profile.statut_compte === "en_attente" && (
             <button
               type="button"
@@ -299,6 +276,97 @@ function ProfileRow({ profile }: { profile: Profile }) {
             <Trash2 className="size-4" />
           </button>
         </div>
+  );
+
+  if (variant === "card") {
+    return (
+      <li className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar
+            userId={profile.id}
+            photoUrl={profile.photo_url}
+            prenom={profile.prenom}
+            nom={profile.nom}
+            size="sm"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-medium text-slate-900 dark:text-slate-100">
+              {nomAffiche}
+            </div>
+            <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+              {profile.telephone}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              {badges}
+              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                Inscrit {relativeDate(profile.created_at)}
+              </span>
+            </div>
+          </div>
+        </div>
+        {actions}
+      </li>
+    );
+  }
+
+  return (
+    <tr className="border-b border-slate-100 last:border-0 hover:bg-slate-50/50 dark:border-slate-800 dark:hover:bg-slate-800/30">
+      <td className="py-3 pl-4 pr-3">
+        <div className="flex items-center gap-3">
+          <Avatar
+            userId={profile.id}
+            photoUrl={profile.photo_url}
+            prenom={profile.prenom}
+            nom={profile.nom}
+            size="sm"
+          />
+          <div className="min-w-0">
+            <div className="truncate font-medium text-slate-900 dark:text-slate-100">
+              {nomAffiche}
+            </div>
+            <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+              {profile.telephone}
+            </div>
+          </div>
+        </div>
+      </td>
+      <td className="hidden px-3 py-3 sm:table-cell">
+        <span
+          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${ROLE_COLOR[profile.role]}`}
+        >
+          {ROLE_LABEL[profile.role]}
+        </span>
+      </td>
+      <td className="hidden px-3 py-3 md:table-cell">
+        {profile.is_admin && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <ShieldCheck className="size-3" />
+            Admin
+          </span>
+        )}
+      </td>
+      <td className="hidden px-3 py-3 md:table-cell">
+        {profile.statut_compte === "en_attente" && (
+          <span className="mr-1 inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+            <Clock className="size-3" />
+            En attente
+          </span>
+        )}
+        {profile.suspended && (
+          <span
+            className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-medium text-red-800 dark:bg-red-950/40 dark:text-red-300"
+            title={profile.suspended_reason ?? undefined}
+          >
+            <Ban className="size-3" />
+            Suspendu
+          </span>
+        )}
+      </td>
+      <td className="hidden px-3 py-3 text-xs text-slate-500 sm:table-cell dark:text-slate-400">
+        {relativeDate(profile.created_at)}
+      </td>
+      <td className="py-3 pl-3 pr-4">
+        {actions}
       </td>
     </tr>
   );
@@ -336,7 +404,13 @@ export function ProfilesTable({ profiles }: { profiles: Profile[] }) {
           {search.trim() ? "Aucun profil ne correspond à la recherche." : "Aucun profil."}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+        <>
+        <ul className="space-y-2 sm:hidden">
+          {filtered.map((profile) => (
+            <ProfileRow key={profile.id} profile={profile} variant="card" />
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white sm:block dark:border-slate-700 dark:bg-slate-900">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400">
@@ -350,11 +424,12 @@ export function ProfilesTable({ profiles }: { profiles: Profile[] }) {
             </thead>
             <tbody>
               {filtered.map((profile) => (
-                <ProfileRow key={profile.id} profile={profile} />
+                <ProfileRow key={profile.id} profile={profile} variant="row" />
               ))}
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <p className="text-right text-xs text-slate-400 dark:text-slate-600">

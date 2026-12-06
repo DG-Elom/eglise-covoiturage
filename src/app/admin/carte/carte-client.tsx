@@ -363,9 +363,11 @@ export function CarteClient() {
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/u/${o.passager?.id ?? ""}`}
-                        className="font-medium text-slate-100 hover:underline"
+                        className="block truncate font-medium text-slate-100 hover:underline"
                       >
-                        {o.passager?.prenom} {o.passager?.nom}
+                        {o.passager
+                          ? `${o.passager.prenom ?? ""} ${o.passager.nom ?? ""}`.trim() || "Membre"
+                          : "Membre"}
                       </Link>
                       <p className="text-xs text-slate-400">
                         {o.culte?.libelle ?? "Trajet"} · {o.sens} · {attente(o.joursAttente)}

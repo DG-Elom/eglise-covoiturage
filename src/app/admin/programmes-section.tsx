@@ -436,7 +436,7 @@ function Row({ programme }: { programme: Programme }) {
 
   return (
     <div
-      className={`flex items-center justify-between gap-3 rounded-xl border bg-white p-3 dark:bg-slate-900 ${
+      className={`flex flex-col gap-3 rounded-xl border bg-white p-3 sm:flex-row sm:items-center sm:justify-between dark:bg-slate-900 ${
         programme.actif
           ? "border-slate-200 dark:border-slate-700"
           : "border-slate-200 opacity-60 dark:border-slate-700"
@@ -458,7 +458,7 @@ function Row({ programme }: { programme: Programme }) {
           </span>
         </div>
       </button>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 sm:shrink-0">
         <button
           type="button"
           onClick={() => setEditing(true)}
