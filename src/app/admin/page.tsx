@@ -12,24 +12,24 @@ export default async function AdminPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-        <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-        Vue d&apos;ensemble · Stats globales de la plateforme.
+      <div className="flex items-center gap-2 text-base text-ardoise-pale dark:text-slate-400">
+        <ShieldCheck className="size-5 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
+        Vue d&apos;ensemble de la plateforme.
       </div>
 
       {nbInactifsConducteurs > 0 && (
         <Link
           href="/admin/inactive-conducteurs"
-          className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/30 dark:hover:bg-amber-950/50"
+          className="flex min-h-11 items-center gap-3 rounded-carte border border-corail-100 bg-corail-50 px-4 py-3 text-base hover:bg-corail-100 dark:border-orange-900/50 dark:bg-orange-950/20 dark:hover:bg-orange-950/40"
         >
-          <Car className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span className="text-amber-900 dark:text-amber-100">
+          <Car className="size-5 shrink-0 text-corail-texte dark:text-corail-200" aria-hidden="true" />
+          <span className="text-ardoise dark:text-slate-100">
             <strong>{nbInactifsConducteurs}</strong> conducteur
             {nbInactifsConducteurs > 1 ? "s" : ""} inscrit
             {nbInactifsConducteurs > 1 ? "s" : ""} sans trajet actif
           </span>
-          <span className="ml-auto text-xs text-amber-700 dark:text-amber-300">
-            Voir la liste →
+          <span className="ml-auto text-sm font-semibold text-corail-texte dark:text-corail-200">
+            Voir la liste <span aria-hidden="true">→</span>
           </span>
         </Link>
       )}

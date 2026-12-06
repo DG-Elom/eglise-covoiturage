@@ -28,7 +28,7 @@ export function ShareImpactButton({ text }: { text: string }) {
       toast.success("Carte d'impact copiée");
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Impossible de copier");
+      toast.error("La copie n'a pas marché. Réessaie.");
     }
   }
 
@@ -36,9 +36,9 @@ export function ShareImpactButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={share}
-      className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/15 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/25"
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-bouton bg-white px-5 text-base font-semibold text-emeraude-800 shadow-douce hover:bg-emeraude-50 focus-visible:outline-white"
     >
-      {copied ? <Check className="size-4" /> : <Share2 className="size-4" />}
+      {copied ? <Check className="size-5" aria-hidden="true" /> : <Share2 className="size-5" aria-hidden="true" />}
       {copied ? "Copié !" : "Partager notre impact"}
     </button>
   );

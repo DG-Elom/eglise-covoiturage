@@ -40,9 +40,9 @@ function BadgePill({ badge }: { badge: Badge }) {
   return (
     <span
       title={badge.description}
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${COULEUR_CLASSES[badge.couleur]}`}
+      className={`inline-flex items-center gap-1.5 rounded-pastille px-3 py-1 text-sm font-medium ${COULEUR_CLASSES[badge.couleur]}`}
     >
-      <Icon className="size-3.5 shrink-0" aria-hidden />
+      <Icon className="size-4 shrink-0" aria-hidden />
       {badge.label}
     </span>
   );
@@ -54,7 +54,7 @@ function BadgesSkeleton() {
       {[1, 2, 3].map((i) => (
         <span
           key={i}
-          className="inline-block h-6 w-24 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700"
+          className="inline-block h-7 w-24 rounded-full bg-creme-200 motion-safe:animate-pulse dark:bg-slate-700"
         />
       ))}
     </div>
@@ -88,7 +88,13 @@ export function UserBadges({ userId }: { userId: string }) {
   }, [userId]);
 
   if (loading) return <BadgesSkeleton />;
-  if (badges.length === 0) return null;
+  if (badges.length === 0) {
+    return (
+      <p className="text-base text-ardoise-pale dark:text-slate-400">
+        Tes premiers badges arrivent avec tes premiers trajets.
+      </p>
+    );
+  }
 
   return (
     <div className="flex flex-wrap gap-2">

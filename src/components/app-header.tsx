@@ -6,9 +6,9 @@ import {
   ArrowLeft,
   Calendar,
   ChevronDown,
+  HeartHandshake,
   ShieldCheck,
   Sparkles,
-  Trophy,
   User,
   Users,
 } from "lucide-react";
@@ -157,8 +157,8 @@ function UserMenu({ user, isAdmin }: { user: HeaderUser; isAdmin: boolean }) {
             <MenuLink href="/calendrier" icon={<Calendar className="size-4" />}>
               Calendrier
             </MenuLink>
-            <MenuLink href="/classement" icon={<Trophy className="size-4" />}>
-              Classement
+            <MenuLink href="/classement" icon={<HeartHandshake className="size-4" />}>
+              Merci à nos conducteurs
             </MenuLink>
             <MenuLink href="/welcome" icon={<Sparkles className="size-4" />}>
               Découvrir l&apos;app

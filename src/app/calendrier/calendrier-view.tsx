@@ -1,8 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Car, ChevronLeft, ChevronRight, UserRound } from "lucide-react";
+import { Card, IconButton } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import { DayDetail, type DayEvent } from "./day-detail";
+
+/** Nom accessible d'une case : « dimanche 14 décembre, 2 trajets ». */
+export function libelleJour(date: Date, nbTrajets: number): string {
+  const jour = date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  if (nbTrajets === 0) return jour;
+  return `${jour}, ${nbTrajets} trajet${nbTrajets > 1 ? "s" : ""}`;
+}
 
 export type CalendrierConducteurTrajet = {
   id: string;
@@ -192,32 +201,31 @@ export function CalendrierView({
   const selectedEvents = selectedDate ? eventsByDay.get(selectedDate) ?? [] : [];
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+    <Card className="p-4 sm:p-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold capitalize text-slate-900 dark:text-slate-100">
+        <h2 className="text-xl font-bold capitalize text-ardoise dark:text-slate-100" aria-live="polite">
           {MONTH_NAMES[month]} {year}
         </h2>
         <div className="flex gap-1">
-          <button
-            type="button"
+          <IconButton
+            variant="contour"
             onClick={prev}
             aria-label="Mois précédent"
-            className="inline-flex size-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-          <button
-            type="button"
+            icon={<ChevronLeft className="size-5" />}
+          />
+          <IconButton
+            variant="contour"
             onClick={next}
             aria-label="Mois suivant"
-            className="inline-flex size-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <ChevronRight className="size-4" />
-          </button>
+            icon={<ChevronRight className="size-5" />}
+          />
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div
+        aria-hidden="true"
+        className="mt-4 grid grid-cols-7 gap-1 text-center text-sm font-medium text-ardoise-pale dark:text-slate-400"
+      >
         {WEEKDAY_NAMES.map((w) => (
           <div key={w} className="py-1">
             {w}
@@ -234,37 +242,45 @@ export function CalendrierView({
           const isSelected = c.dateStr === selectedDate;
           const tinted = events.length > 0;
 
-          const base =
-            "relative flex aspect-square flex-col items-center justify-start rounded-md border p-1.5 text-xs transition";
           const colors = !c.inMonth
-            ? "border-transparent text-slate-300 dark:text-slate-600"
+            ? "border-transparent font-normal text-ardoise-pale dark:text-slate-400"
             : tinted
-              ? "border-slate-200 bg-emerald-50/60 hover:bg-emerald-100 text-slate-900 dark:border-slate-700 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/30 dark:text-slate-100"
-              : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300";
-          const ring = isToday
-            ? "ring-2 ring-emerald-500 dark:ring-emerald-400"
-            : "";
-          const selectedCls = isSelected
-            ? "outline outline-2 outline-sky-500 dark:outline-sky-400"
-            : "";
+              ? "border-emeraude-200 bg-emeraude-50 text-ardoise hover:bg-emeraude-100 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-slate-100 dark:hover:bg-emerald-900/30"
+              : "border-creme-200 bg-white text-ardoise-doux hover:bg-creme-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800";
 
           return (
             <button
               key={c.dateStr}
               type="button"
               onClick={() => setSelectedDate(c.dateStr)}
-              className={`${base} ${colors} ${ring} ${selectedCls}`}
+              aria-label={libelleJour(c.date, events.length)}
+              aria-pressed={isSelected}
+              aria-current={isToday ? "date" : undefined}
+              className={cn(
+                "relative flex aspect-square min-h-11 flex-col items-center justify-start rounded-bouton border p-1 text-sm transition",
+                colors,
+                isToday && "font-bold ring-2 ring-emeraude-700 dark:ring-emeraude-400",
+                isSelected && "bg-ardoise text-white hover:bg-ardoise dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-100",
+              )}
             >
-              <span className={isToday ? "font-semibold" : ""}>
-                {c.date.getDate()}
-              </span>
+              <span>{c.date.getDate()}</span>
               {(hasConducteur || hasPassager) && (
-                <span className="mt-1 flex gap-0.5">
+                <span aria-hidden="true" className="mt-1 flex gap-0.5">
                   {hasConducteur && (
-                    <span className="size-1.5 rounded-full bg-emerald-500" />
+                    <Car
+                      className={cn(
+                        "size-3.5",
+                        isSelected ? "text-white dark:text-slate-900" : "text-emeraude-700 dark:text-emeraude-400",
+                      )}
+                    />
                   )}
                   {hasPassager && (
-                    <span className="size-1.5 rounded-full bg-sky-500" />
+                    <UserRound
+                      className={cn(
+                        "size-3.5",
+                        isSelected ? "text-white dark:text-slate-900" : "text-corail-texte dark:text-corail-200",
+                      )}
+                    />
                   )}
                 </span>
               )}
@@ -273,20 +289,20 @@ export function CalendrierView({
         })}
       </div>
 
-      <div className="mt-3 flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+      <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-ardoise-pale dark:text-slate-400">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-emerald-500" /> Conducteur
+          <Car className="size-4 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" /> Je conduis
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-sky-500" /> Passager
+          <UserRound className="size-4 text-corail-texte dark:text-corail-200" aria-hidden="true" /> Je suis passager
         </span>
       </div>
 
       {selectedDate && (
-        <div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-700">
+        <div className="mt-5 border-t border-creme-200 pt-5 dark:border-slate-700">
           <DayDetail dateStr={selectedDate} events={selectedEvents} />
         </div>
       )}
-    </div>
+    </Card>
   );
 }

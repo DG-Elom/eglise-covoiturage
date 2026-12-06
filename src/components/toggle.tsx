@@ -28,9 +28,12 @@ export function Toggle({ checked, onChange, disabled, ...rest }: ToggleProps) {
       onClick={onChange}
       className={cn(
         "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900",
+        // Zone tactile étendue à 44 px de haut sans changer le dessin.
+        "before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-['']",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emeraude-700 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-emeraude-400 dark:focus-visible:ring-offset-slate-900",
         "disabled:cursor-not-allowed disabled:opacity-60",
-        checked ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600",
+        // Piste éteinte en slate-500 : contraste ≥ 3:1 sur blanc (WCAG 1.4.11).
+        checked ? "bg-emeraude-600" : "bg-slate-500 dark:bg-slate-600",
       )}
       {...rest}
     >

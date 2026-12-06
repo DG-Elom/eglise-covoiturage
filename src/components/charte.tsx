@@ -15,16 +15,18 @@ export const CHARTE_COURTE = [
 
 export function CharteText() {
   return (
-    <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-      <h3 className="font-medium text-slate-900">Charte d&apos;engagement</h3>
-      <ul className="space-y-2 text-slate-700">
+    <div className="space-y-3 rounded-bouton border border-creme-300 bg-creme-50 p-4 text-base dark:border-slate-700 dark:bg-slate-800/60">
+      <h3 className="font-semibold text-ardoise dark:text-slate-100">Charte d&apos;engagement</h3>
+      <ol className="space-y-2 text-ardoise-doux dark:text-slate-300">
         {CHARTE_TEXT.map((line, i) => (
           <li key={i} className="flex gap-2">
-            <span className="text-emerald-600 shrink-0">{i + 1}.</span>
+            <span className="shrink-0 font-semibold text-emeraude-700 dark:text-emeraude-400" aria-hidden="true">
+              {i + 1}.
+            </span>
             <span>{line}</span>
           </li>
         ))}
-      </ul>
+      </ol>
     </div>
   );
 }

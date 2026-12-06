@@ -1,70 +1,30 @@
 import type { TopConducteur } from "@/app/api/top-conducteurs/route";
-import { formatDetour } from "@/lib/detour";
 
-export type ClassementHighlight = {
-  icon: string;
-  label: string;
-};
-
-export type ClassementEntry = TopConducteur & {
-  rang: number;
-  highlight: ClassementHighlight;
-};
-
-function passagersLabel(n: number): string {
-  return `${n} passager${n > 1 ? "s" : ""} ce mois`;
-}
-
-/**
- * Choisit le fait saillant d'un conducteur, en privilégiant ce sur quoi il est
- * en tête de la communauté (passagers > détour > trajets). Sert de "badge"
- * léger à afficher dans la liste. Logique pure et testable.
+/*
+ * Remerciements des conducteurs (page « Merci » /classement et bloc du tableau
+ * de bord). On remercie, on ne compare pas : pas de rang, pas de médaille, et
+ * jamais de « 0 » affiché.
  */
-export function getHighlight(
-  conducteur: TopConducteur,
-  all: TopConducteur[],
-): ClassementHighlight {
-  const maxPassagers = Math.max(0, ...all.map((c) => c.passagersTransportes));
-  const maxDetour = Math.max(0, ...all.map((c) => c.kmDetourConsenti));
-  const maxTrajets = Math.max(0, ...all.map((c) => c.trajetsProposes));
 
-  if (conducteur.passagersTransportes === maxPassagers && maxPassagers > 0) {
-    return { icon: "🚀", label: passagersLabel(conducteur.passagersTransportes) };
-  }
-  if (conducteur.kmDetourConsenti === maxDetour && maxDetour > 0) {
-    return {
-      icon: "🛣️",
-      label: `${formatDetour(conducteur.kmDetourConsenti)} de détour`,
-    };
-  }
-  if (conducteur.trajetsProposes === maxTrajets && maxTrajets > 0) {
-    const n = conducteur.trajetsProposes;
-    return {
-      icon: "📅",
-      label: `${n} trajet${n > 1 ? "s" : ""} proposé${n > 1 ? "s" : ""}`,
-    };
-  }
-
-  return { icon: "🚀", label: passagersLabel(conducteur.passagersTransportes) };
+/** Phrase complète, pour la page « Merci ». Passagers emmenés d'abord, sinon trajets proposés. */
+export function phraseMerci(c: TopConducteur): string {
+  const p = c.passagersTransportes;
+  if (p > 0) return `Merci d'avoir emmené ${p} personne${p > 1 ? "s" : ""} ce mois-ci`;
+  const t = c.trajetsProposes;
+  if (t > 0) return `Merci d'avoir proposé ${t} trajet${t > 1 ? "s" : ""}`;
+  return "Merci d'avoir ouvert ta voiture";
 }
 
-/**
- * Transforme la liste ordonnée des conducteurs (déjà triée par score côté API)
- * en entrées de classement : rang 1-indexé + fait saillant. Ne re-trie pas,
- * la source de vérité du tri reste `computeTopScore`.
- */
-export function buildClassement(
-  conducteurs: TopConducteur[],
-): ClassementEntry[] {
-  return conducteurs.map((c, i) => ({
-    ...c,
-    rang: i + 1,
-    highlight: getHighlight(c, conducteurs),
-  }));
+/** Version courte, sous le prénom dans le bloc du tableau de bord. */
+export function merciCourt(c: TopConducteur): string {
+  const p = c.passagersTransportes;
+  if (p > 0) return `${p} personne${p > 1 ? "s" : ""} emmenée${p > 1 ? "s" : ""}`;
+  const t = c.trajetsProposes;
+  if (t > 0) return `${t} trajet${t > 1 ? "s" : ""} proposé${t > 1 ? "s" : ""}`;
+  return "Merci !";
 }
 
-export const MEDALS: Record<number, string> = {
-  1: "🥇",
-  2: "🥈",
-  3: "🥉",
-};
+/** Tri alphabétique par prénom : l'ordre affiché ne dit rien du score. */
+export function ordreAlphabetique<T extends { prenom: string }>(entries: T[]): T[] {
+  return [...entries].sort((a, b) => a.prenom.localeCompare(b.prenom, "fr", { sensitivity: "base" }));
+}

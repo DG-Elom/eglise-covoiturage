@@ -100,7 +100,7 @@ export function ChatView({
     const contenu = draft.trim();
     if (!contenu) return;
     if (contenu.length > 2000) {
-      toast.error("Message trop long (max 2000 caractères)");
+      toast.error("Ton message est un peu long : 2000 caractères au plus.");
       return;
     }
     setSending(true);
@@ -121,7 +121,7 @@ export function ChatView({
       }
       setDraft("");
     } catch {
-      toast.error("Erreur réseau");
+      toast.error("Pas de connexion. Ton message n'est pas parti, réessaie.");
     } finally {
       setSending(false);
     }
@@ -140,24 +140,26 @@ export function ChatView({
   }
 
   return (
-    <div className="flex flex-1 flex-col rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+    <div className="flex flex-1 flex-col rounded-carte border border-creme-200 bg-white shadow-carte dark:border-slate-800 dark:bg-slate-900">
       <div
         ref={scrollRef}
+        role="log"
+        aria-label="Messages de la conversation"
         className="min-h-[50vh] max-h-[60vh] flex-1 overflow-y-auto p-4 space-y-4"
       >
         {messages.length === 0 ? (
           <div className="flex h-full items-center justify-center">
-            <p className="text-center text-sm text-slate-500">
-              Aucun message pour le moment.
+            <p className="text-center text-base text-ardoise-pale dark:text-slate-400">
+              Pas encore de message.
               <br />
-              Démarre la conversation 👋
+              Dis bonjour pour faire connaissance !
             </p>
           </div>
         ) : (
           grouped.map((group, gi) => (
             <div key={gi} className="space-y-2">
               <div className="flex justify-center">
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:bg-slate-800">
+                <span className="rounded-pastille bg-creme-200 px-3 py-0.5 text-sm font-medium text-ardoise-doux dark:bg-slate-800 dark:text-slate-300">
                   {group.label}
                 </span>
               </div>
@@ -169,20 +171,20 @@ export function ChatView({
                     className={`flex ${mine ? "justify-end" : "justify-start"}`}
                   >
                     <div
-                      className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${
+                      className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-base ${
                         mine
-                          ? "rounded-br-sm bg-emerald-600 text-white"
-                          : "rounded-bl-sm bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100"
+                          ? "rounded-br-sm bg-emeraude-700 text-white"
+                          : "rounded-bl-sm bg-creme-100 text-ardoise dark:bg-slate-800 dark:text-slate-100"
                       }`}
                     >
                       <p className="whitespace-pre-wrap break-words">
                         {m.contenu}
                       </p>
                       <p
-                        className={`mt-0.5 text-right text-[10px] ${
+                        className={`mt-0.5 text-right text-sm ${
                           mine
-                            ? "text-emerald-100"
-                            : "text-slate-500 dark:text-slate-400"
+                            ? "text-emeraude-50"
+                            : "text-ardoise-pale dark:text-slate-400"
                         }`}
                       >
                         {formatTime(m.envoye_le)}
@@ -198,9 +200,13 @@ export function ChatView({
 
       <form
         onSubmit={send}
-        className="flex items-end gap-2 border-t border-slate-200 p-3 dark:border-slate-700"
+        className="flex items-end gap-2 border-t border-creme-200 p-3 dark:border-slate-700"
       >
+        <label htmlFor="chat-message" className="sr-only">
+          Ton message
+        </label>
         <textarea
+          id="chat-message"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -212,18 +218,18 @@ export function ChatView({
           placeholder="Ton message…"
           rows={1}
           maxLength={2000}
-          className="flex-1 resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-slate-500"
+          className="min-h-11 flex-1 resize-none rounded-bouton border border-creme-300 bg-white px-3 py-2.5 text-base text-ardoise placeholder:text-ardoise-pale focus:border-emeraude-700 focus:outline-none focus:ring-2 focus:ring-emeraude-700/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-emeraude-400"
         />
         <button
           type="submit"
           disabled={sending || !draft.trim()}
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 transition"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-bouton bg-emeraude-700 text-white hover:bg-emeraude-800 disabled:opacity-50 dark:bg-emeraude-600 dark:hover:bg-emeraude-700"
           aria-label="Envoyer"
         >
           {sending ? (
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-5 motion-safe:animate-spin" aria-hidden="true" />
           ) : (
-            <Send className="size-4" />
+            <Send className="size-5" aria-hidden="true" />
           )}
         </button>
       </form>

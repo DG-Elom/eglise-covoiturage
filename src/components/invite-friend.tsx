@@ -7,6 +7,7 @@ import {
   buildReferralMessage,
   buildWhatsAppShareUrl,
 } from "@/lib/referral";
+import { Badge, Button, Card } from "@/components/ui";
 
 type ReferralInfo = {
   code: string;
@@ -46,7 +47,7 @@ export function InviteFriend({ prenom }: { prenom?: string }) {
       toast.success("Lien copié");
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Impossible de copier le lien");
+      toast.error("Le lien n'a pas pu être copié. Réessaie.");
     }
   }
 
@@ -58,68 +59,60 @@ export function InviteFriend({ prenom }: { prenom?: string }) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-        <Loader2 className="size-4 animate-spin text-slate-400" />
-      </div>
+      <Card className="flex items-center justify-center" aria-busy="true">
+        <Loader2 className="size-5 text-ardoise-pale motion-safe:animate-spin" aria-hidden="true" />
+        <span className="sr-only">Chargement de ton lien d&apos;invitation</span>
+      </Card>
     );
   }
 
   if (!info) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
-        Invitation indisponible pour le moment.
-      </div>
+      <Card className="text-base text-ardoise-pale dark:text-slate-400">
+        L&apos;invitation n&apos;est pas disponible pour l&apos;instant. Réessaie plus tard.
+      </Card>
     );
   }
 
   return (
-    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-5 space-y-3 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+    <Card className="space-y-3 border-emeraude-100 bg-emeraude-50 dark:border-emerald-900/50 dark:bg-emerald-950/20">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-          <UserPlus className="size-4 text-emerald-600 dark:text-emerald-400" />
-          Inviter un ami
+        <h2 className="flex items-center gap-2 text-lg font-bold text-ardoise dark:text-slate-100">
+          <UserPlus className="size-5 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
+          Inviter un proche
         </h2>
         {info.ambassadeur && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            <Sparkles className="size-3" />
+          <Badge tone="or">
+            <Sparkles className="size-4" aria-hidden="true" />
             Ambassadeur
-          </span>
+          </Badge>
         )}
       </div>
 
-      <p className="text-xs text-slate-600 dark:text-slate-400">
-        Partage ton lien : aide d&apos;autres fidèles à covoiturer pour aller au
-        culte.
+      <p className="text-base text-ardoise-doux dark:text-slate-300">
+        Partage ton lien : d&apos;autres frères et sœurs pourront venir au culte avec nous.
         {info.parrainages_reussis > 0 && (
           <>
             {" "}
-            <span className="font-medium text-emerald-700 dark:text-emerald-300">
-              {info.parrainages_reussis} ami
-              {info.parrainages_reussis > 1 ? "s" : ""} déjà inscrit
-              {info.parrainages_reussis > 1 ? "s" : ""} grâce à toi 🙌
+            <span className="font-semibold text-emeraude-texte dark:text-emeraude-300">
+              {info.parrainages_reussis} personne
+              {info.parrainages_reussis > 1 ? "s" : ""} déjà inscrite
+              {info.parrainages_reussis > 1 ? "s" : ""} grâce à toi. Merci !
             </span>
           </>
         )}
       </p>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
-          onClick={shareWhatsApp}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-500 transition"
-        >
-          <Share2 className="size-4" />
+        <Button onClick={shareWhatsApp} className="flex-1">
+          <Share2 className="size-5" aria-hidden="true" />
           Inviter sur WhatsApp
-        </button>
-        <button
-          type="button"
-          onClick={() => void copyLink()}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:border-emerald-400 hover:text-emerald-700 transition dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-emerald-500 dark:hover:text-emerald-400"
-        >
-          {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+        </Button>
+        <Button variant="secondaire" onClick={() => void copyLink()}>
+          {copied ? <Check className="size-5" aria-hidden="true" /> : <Copy className="size-5" aria-hidden="true" />}
           {copied ? "Copié !" : "Copier le lien"}
-        </button>
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 }

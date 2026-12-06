@@ -71,46 +71,46 @@ export default async function ImpactPage() {
       />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            Notre impact, ensemble 🌱
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Ce que la famille ICC Metz a accompli en covoiturant ce mois-ci.
+          <h2 className="text-2xl font-bold tracking-tight text-ardoise sm:text-3xl dark:text-slate-100">
+            Notre impact, ensemble
+          </h2>
+          <p className="mt-1 text-base text-ardoise-pale dark:text-slate-400">
+            Ce que la famille ICC Metz a vécu en covoiturant ce mois-ci.
           </p>
         </div>
 
-        {/* Carte d'impact partageable */}
+        {/* Carte d'impact partageable. Fond émeraude 700-900 : texte blanc ≥ 4.5:1. */}
         <section
           aria-label="Carte d'impact du mois"
-          className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-600 p-6 text-white shadow-xl sm:p-8"
+          className="relative overflow-hidden rounded-carte bg-gradient-to-br from-emeraude-700 via-emeraude-800 to-emeraude-900 p-6 text-white shadow-flottante sm:p-8"
         >
-          <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-12 -left-8 size-44 rounded-full bg-teal-300/20 blur-2xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-12 -left-8 size-44 rounded-full bg-or/20 blur-2xl" />
 
           <div className="relative">
-            <div className="flex items-center gap-2 text-sm font-medium text-emerald-50">
-              <Sparkles className="size-4" />
+            <div className="flex items-center gap-2 text-base font-medium text-emeraude-50">
+              <Sparkles className="size-5 text-or" aria-hidden="true" />
               <span className="capitalize">{moisCourantLabel()}</span>
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-4 sm:gap-6">
               {metrics.map((m) => (
                 <div key={m.label} className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-emerald-50/90">
+                  <div aria-hidden="true" className="flex items-center gap-2 text-emeraude-100">
                     {m.icon}
                   </div>
                   <span className="text-3xl font-bold tracking-tight sm:text-4xl">
                     {m.value}
                   </span>
-                  <span className="text-sm text-emerald-50/90">{m.label}</span>
+                  <span className="text-base text-emeraude-50">{m.label}</span>
                 </div>
               ))}
             </div>
 
             {stats.trajetsEffectues === 0 && (
-              <p className="mt-6 text-sm text-emerald-50/90">
-                Aucun trajet ce mois pour l&apos;instant. Proposez ou réservez un
-                trajet pour faire grandir notre impact 🙏
+              <p className="mt-6 text-base text-emeraude-50">
+                Pas encore de trajet ce mois-ci. Propose ou réserve une place :
+                c&apos;est comme ça que l&apos;aventure commence !
               </p>
             )}
 
@@ -124,7 +124,7 @@ export default async function ImpactPage() {
           </div>
         </section>
 
-        <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-4 text-center text-sm text-ardoise-pale dark:text-slate-400">
           Estimations basées sur {nf.format(KM_MOYEN_PAR_TRAJET)} km en moyenne par
           trajet. Chaque place partagée, c&apos;est moins de voitures sur la route.
         </p>

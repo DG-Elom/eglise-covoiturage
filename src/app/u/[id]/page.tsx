@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
+  ArrowLeft,
   Car,
+  HeartHandshake,
   Phone,
   ShieldAlert,
   ShieldCheck,
@@ -11,6 +13,7 @@ import {
   Route,
   Ticket,
 } from "lucide-react";
+import { Badge, Card, EmptyState, SectionTitle, buttonVariants } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/auth";
 import { Avatar } from "@/components/avatar";
@@ -127,9 +130,17 @@ export default async function PublicProfilePage({ params }: Props) {
     : "";
 
   return (
-    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 py-10 px-4">
+    <main className="min-h-dvh bg-creme px-4 py-8 dark:bg-slate-950">
       <div className="mx-auto max-w-lg">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm p-6 flex flex-col items-center gap-3">
+        <Link
+          href="/dashboard"
+          className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-bouton px-2 text-base font-medium text-ardoise-doux hover:bg-creme-200 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <ArrowLeft className="size-5" aria-hidden="true" />
+          Retour à l&apos;accueil
+        </Link>
+
+        <Card className="flex flex-col items-center gap-3 p-6">
           <Avatar
             photoUrl={profile.photo_url}
             prenom={profile.prenom}
@@ -137,39 +148,38 @@ export default async function PublicProfilePage({ params }: Props) {
             size="lg"
           />
           <div className="text-center">
-            <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+            <h1 className="text-2xl font-bold tracking-tight text-ardoise dark:text-slate-100">
               {profile.prenom} {profile.nom}
             </h1>
             {profile.role && (
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              <Badge tone="succes" className="mt-2">
                 {ROLE_LABEL[profile.role] ?? profile.role}
-              </p>
+              </Badge>
             )}
             {profile.bio && (
-              <p className="mt-2 max-w-xs text-sm text-slate-600 italic dark:text-slate-400">
-                {profile.bio}
+              <p className="mx-auto mt-3 max-w-xs text-base text-ardoise-doux dark:text-slate-300">
+                « {profile.bio} »
               </p>
             )}
           </div>
-        </div>
+        </Card>
 
         {adminData && (
-          <section className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <section
+            aria-label="Vue admin"
+            className="mt-4 rounded-carte border border-emeraude-200 bg-emeraude-50 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/30"
+          >
             <div className="mb-3 flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                <ShieldCheck className="size-3.5" />
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emeraude-texte dark:text-emeraude-400">
+                <ShieldCheck className="size-4" aria-hidden="true" />
                 Vue admin
               </span>
-              {adminData.is_admin && (
-                <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                  Administrateur
-                </span>
-              )}
+              {adminData.is_admin && <Badge tone="succes">Administrateur</Badge>}
             </div>
 
             {adminData.suspended && (
-              <div className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
-                <ShieldAlert className="mt-0.5 size-4 shrink-0" />
+              <div className="mb-3 flex items-start gap-2 rounded-bouton border border-red-200 bg-erreur-fond p-3 text-base text-erreur-texte dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                <ShieldAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                 <span>
                   Compte suspendu
                   {adminData.suspended_reason ? ` — ${adminData.suspended_reason}` : ""}
@@ -177,73 +187,83 @@ export default async function PublicProfilePage({ params }: Props) {
               </div>
             )}
 
-            <dl className="space-y-2.5 text-sm">
-              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                <Phone className="size-4 shrink-0 text-slate-400" />
-                <a
-                  href={`tel:${adminData.telephone}`}
-                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-                >
-                  {adminData.telephone}
-                </a>
+            <dl className="space-y-2 text-base">
+              <div className="flex items-center gap-2 text-ardoise-doux dark:text-slate-300">
+                <dt className="shrink-0">
+                  <Phone className="size-5 text-ardoise-pale dark:text-slate-400" aria-hidden="true" />
+                  <span className="sr-only">Téléphone</span>
+                </dt>
+                <dd>
+                  <a
+                    href={`tel:${adminData.telephone}`}
+                    className="inline-flex min-h-11 items-center font-semibold text-emeraude-700 underline-offset-4 hover:underline dark:text-emeraude-400"
+                  >
+                    {adminData.telephone}
+                  </a>
+                </dd>
               </div>
               {voiture && (
-                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                  <Car className="size-4 shrink-0 text-slate-400" />
-                  <span>
+                <div className="flex items-center gap-2 text-ardoise-doux dark:text-slate-300">
+                  <dt className="shrink-0">
+                    <Car className="size-5 text-ardoise-pale dark:text-slate-400" aria-hidden="true" />
+                    <span className="sr-only">Voiture</span>
+                  </dt>
+                  <dd>
                     {voiture}
                     {adminData.voiture_plaque ? ` (${adminData.voiture_plaque})` : ""}
-                  </span>
+                  </dd>
                 </div>
               )}
-              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                <CalendarClock className="size-4 shrink-0 text-slate-400" />
-                <span>
+              <div className="flex items-center gap-2 text-ardoise-doux dark:text-slate-300">
+                <dt className="shrink-0">
+                  <CalendarClock className="size-5 text-ardoise-pale dark:text-slate-400" aria-hidden="true" />
+                  <span className="sr-only">Ancienneté</span>
+                </dt>
+                <dd>
                   Membre depuis{" "}
                   {formatDistanceToNow(new Date(adminData.created_at), {
                     locale: fr,
-                    addSuffix: true,
+                    addSuffix: false,
                   })}
-                </span>
+                </dd>
               </div>
             </dl>
 
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-slate-200 bg-white p-3 text-center dark:border-slate-700 dark:bg-slate-900">
-                <Route className="mx-auto mb-1 size-4 text-emerald-600" />
-                <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  {adminData.nbTrajets}
-                </p>
-                <p className="text-[11px] text-slate-500">trajets proposés</p>
+              <div className="rounded-bouton border border-creme-200 bg-white p-3 text-center dark:border-slate-700 dark:bg-slate-900">
+                <Route className="mx-auto mb-1 size-5 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
+                <p className="text-lg font-bold text-ardoise dark:text-slate-100">{adminData.nbTrajets}</p>
+                <p className="text-sm text-ardoise-pale dark:text-slate-400">trajets proposés</p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-3 text-center dark:border-slate-700 dark:bg-slate-900">
-                <Ticket className="mx-auto mb-1 size-4 text-emerald-600" />
-                <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  {adminData.nbReservations}
-                </p>
-                <p className="text-[11px] text-slate-500">réservations</p>
+              <div className="rounded-bouton border border-creme-200 bg-white p-3 text-center dark:border-slate-700 dark:bg-slate-900">
+                <Ticket className="mx-auto mb-1 size-5 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
+                <p className="text-lg font-bold text-ardoise dark:text-slate-100">{adminData.nbReservations}</p>
+                <p className="text-sm text-ardoise-pale dark:text-slate-400">réservations</p>
               </div>
             </div>
 
             <Link
               href="/admin/profiles"
-              className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-slate-800"
+              className={buttonVariants({ variant: "secondaire", fullWidth: true, className: "mt-4" })}
             >
-              <ShieldCheck className="size-4" />
+              <ShieldCheck className="size-5" aria-hidden="true" />
               Gérer dans l&apos;administration
             </Link>
           </section>
         )}
 
         <section className="mt-6">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Mots de remerciement
-          </h2>
+          <SectionTitle className="mb-3">Mots de remerciement</SectionTitle>
 
           {!thanks || thanks.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500">
-              Pas encore de mot de remerciement
-            </p>
+            <Card>
+              <EmptyState
+                icon={<HeartHandshake className="size-8" aria-hidden="true" />}
+                title="Pas encore de mot de merci"
+                description="Les remerciements des passagers apparaîtront ici."
+                className="py-6"
+              />
+            </Card>
           ) : (
             <ul className="space-y-3">
               {thanks.map((t) => {
@@ -256,9 +276,9 @@ export default async function PublicProfilePage({ params }: Props) {
                 return (
                   <li
                     key={t.id}
-                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4"
+                    className="rounded-carte border border-or-100 bg-or-50 p-4 dark:border-yellow-900/40 dark:bg-yellow-950/20"
                   >
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="mb-2 flex items-center gap-2">
                       <ProfileLink userId={t.auteur_id} enabled={isAdmin}>
                         <span className="flex items-center gap-2">
                           <Avatar
@@ -267,14 +287,14 @@ export default async function PublicProfilePage({ params }: Props) {
                             nom=""
                             size="sm"
                           />
-                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                            {auteur?.prenom ?? "Anonyme"}
+                          <span className="text-base font-semibold text-ardoise dark:text-slate-100">
+                            {auteur?.prenom ?? "Un membre"}
                           </span>
                         </span>
                       </ProfileLink>
-                      <span className="text-xs text-slate-400">{distance}</span>
+                      <span className="text-sm text-ardoise-pale dark:text-slate-400">{distance}</span>
                     </div>
-                    <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <p className="text-base leading-relaxed text-ardoise-doux dark:text-slate-300">
                       {t.message}
                     </p>
                   </li>

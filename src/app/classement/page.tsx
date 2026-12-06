@@ -1,17 +1,24 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Trophy } from "lucide-react";
+import { HeartHandshake } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
+import { BottomNav } from "@/components/bottom-nav";
 import { Avatar } from "@/components/avatar";
+import { Card, EmptyState, buttonVariants } from "@/components/ui";
 import { computeTopScore, type RawStats } from "@/lib/top-score";
-import { buildClassement, MEDALS, type ClassementEntry } from "@/lib/classement";
+import { ordreAlphabetique, phraseMerci } from "@/lib/classement";
 import type { TopConducteur } from "@/app/api/top-conducteurs/route";
 
 export const metadata = {
-  title: "Classement des covoitureurs",
+  title: "Merci à nos conducteurs",
 };
 
+/**
+ * Page « Merci » : les conducteurs qui ont pris la route ce mois-ci, par ordre
+ * alphabétique. Ni podium, ni médaille, ni numéro de rang : on remercie, on ne
+ * compare pas. L'URL /classement est gardée pour les liens existants.
+ */
 export default async function ClassementPage() {
   const supabase = await createClient();
   const {
@@ -21,7 +28,7 @@ export default async function ClassementPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("prenom, nom, photo_url, is_admin")
+    .select("prenom, nom, photo_url, is_admin, role")
     .eq("id", user.id)
     .maybeSingle();
   if (!profile) redirect("/onboarding");
@@ -51,7 +58,7 @@ export default async function ClassementPage() {
 
   const scored = computeTopScore(raw);
 
-  let entries: ClassementEntry[] = [];
+  let entries: TopConducteur[] = [];
   if (scored.length > 0) {
     const { data: profiles } = await supabase
       .from("profiles_public")
@@ -79,17 +86,16 @@ export default async function ClassementPage() {
       })
       .filter((c): c is TopConducteur => c !== null);
 
-    entries = buildClassement(conducteurs);
+    entries = ordreAlphabetique(conducteurs);
   }
 
-  const podium = entries.slice(0, 3);
-  const reste = entries.slice(3);
+  const peutConduire = profile.role === "conducteur" || profile.role === "les_deux";
 
   return (
     <>
       <AppHeader
-        title="Classement"
-        back={{ href: "/dashboard", label: "Tableau de bord" }}
+        title="Merci"
+        back={{ href: "/dashboard", label: "Accueil" }}
         user={{
           prenom: profile.prenom,
           email: user.email,
@@ -101,121 +107,67 @@ export default async function ClassementPage() {
         <div className="mb-6 flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300"
+            className="mt-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-or-100 text-or-texte dark:bg-yellow-950/40 dark:text-yellow-300"
           >
-            <Trophy className="size-5" />
+            <HeartHandshake className="size-6" />
           </span>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Covoitureurs du mois
-            </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Merci à celles et ceux qui prennent la route pour la famille. Le
-              classement se remet à zéro chaque mois.
+            <h2 className="text-2xl font-bold tracking-tight text-ardoise dark:text-slate-100">
+              Merci à nos conducteurs
+            </h2>
+            <p className="mt-1 text-base text-ardoise-pale dark:text-slate-400">
+              Ce mois-ci, ils ont pris la route pour la famille. Un grand merci à chacun !
             </p>
           </div>
         </div>
 
         {entries.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Pas encore de covoitureur classé ce mois-ci.
-              <br />
-              Propose un trajet et transporte un fidèle pour ouvrir le bal 🙌
-            </p>
-          </div>
+          <Card>
+            <EmptyState
+              icon={<HeartHandshake className="size-8" aria-hidden="true" />}
+              title="Le mois commence"
+              description="Propose un trajet et emmène un frère ou une sœur au culte : ton prénom apparaîtra ici."
+              action={
+                peutConduire ? (
+                  <Link href="/trajets/nouveau" className={buttonVariants()}>
+                    Proposer un trajet
+                  </Link>
+                ) : undefined
+              }
+            />
+          </Card>
         ) : (
-          <>
-            <Podium entries={podium} />
-            {reste.length > 0 && (
-              <ol className="mt-8 space-y-2">
-                {reste.map((entry) => (
-                  <RangLigne key={entry.id} entry={entry} />
-                ))}
-              </ol>
-            )}
-          </>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {entries.map((entry) => (
+              <MerciLigne key={entry.id} entry={entry} />
+            ))}
+          </ul>
         )}
       </main>
+      <BottomNav
+        peutConduire={peutConduire}
+        peutVoyager={profile.role === "passager" || profile.role === "les_deux"}
+      />
     </>
   );
 }
 
-function Podium({ entries }: { entries: ClassementEntry[] }) {
-  // Ordre visuel : 2 - 1 - 3 (le 1er au centre, plus haut).
-  const order = [entries[1], entries[0], entries[2]].filter(
-    (e): e is ClassementEntry => Boolean(e),
-  );
-
-  return (
-    <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
-      {order.map((entry) => {
-        const isFirst = entry.rang === 1;
-        return (
-          <Link
-            key={entry.id}
-            href={`/u/${entry.id}`}
-            className={`group flex flex-col items-center gap-2 rounded-2xl border p-3 text-center transition hover:shadow-md sm:p-4 ${
-              isFirst
-                ? "order-2 border-amber-300 bg-amber-50/60 pb-6 dark:border-amber-700/60 dark:bg-amber-950/20"
-                : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
-            }`}
-          >
-            <span
-              className="text-2xl leading-none sm:text-3xl"
-              aria-label={`${entry.rang}e place`}
-            >
-              {MEDALS[entry.rang]}
-            </span>
-            <Avatar
-              photoUrl={entry.photoUrl}
-              prenom={entry.prenom}
-              nom={entry.nom}
-              size={isFirst ? "lg" : "md"}
-              className="ring-2 ring-emerald-300 dark:ring-emerald-700"
-            />
-            <p className="line-clamp-1 text-sm font-semibold text-slate-900 group-hover:underline dark:text-slate-100">
-              {entry.prenom}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              <span aria-hidden="true">{entry.highlight.icon} </span>
-              {entry.highlight.label}
-            </p>
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
-
-function RangLigne({ entry }: { entry: ClassementEntry }) {
+function MerciLigne({ entry }: { entry: TopConducteur }) {
   return (
     <li>
       <Link
         href={`/u/${entry.id}`}
-        className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+        className="flex min-h-11 items-center gap-3 rounded-carte border border-creme-200 bg-white px-4 py-3 shadow-douce transition hover:bg-creme-100 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
       >
-        <span className="w-7 shrink-0 text-center text-sm font-semibold tabular-nums text-slate-400 dark:text-slate-500">
-          {entry.rang}
-        </span>
-        <Avatar
-          photoUrl={entry.photoUrl}
-          prenom={entry.prenom}
-          nom={entry.nom}
-          size="sm"
-        />
+        <Avatar photoUrl={entry.photoUrl} prenom={entry.prenom} nom={entry.nom} size="md" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+          <p className="truncate text-base font-semibold text-ardoise dark:text-slate-100">
             {entry.prenom} {entry.nom}
           </p>
-          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-            <span aria-hidden="true">{entry.highlight.icon} </span>
-            {entry.highlight.label}
+          <p className="truncate text-sm text-ardoise-pale dark:text-slate-400">
+            {phraseMerci(entry)}
           </p>
         </div>
-        <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
-          {entry.trajetsProposes} trajet{entry.trajetsProposes > 1 ? "s" : ""}
-        </span>
       </Link>
     </li>
   );

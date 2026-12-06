@@ -109,7 +109,7 @@ export default async function MessagesPage({ params }: Props) {
         isAdmin={!!profile.is_admin}
       />
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-4 sm:px-6">
-        <div className="mb-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+        <div className="mb-3 flex items-center gap-3 rounded-carte border border-creme-200 bg-white p-3 shadow-douce dark:border-slate-800 dark:bg-slate-900">
           <ProfileLink
             userId={otherProfile.id}
             enabled={!!profile.is_admin}
@@ -122,11 +122,11 @@ export default async function MessagesPage({ params }: Props) {
               size="md"
             />
             <div className="min-w-0">
-              <p className="font-medium">
+              <p className="text-base font-semibold text-ardoise dark:text-slate-100">
                 {otherProfile.prenom} {otherProfile.nom}
               </p>
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                <Calendar className="size-3" />
+              <p className="mt-0.5 flex items-center gap-1 text-sm text-ardoise-pale dark:text-slate-400">
+                <Calendar className="size-4" aria-hidden="true" />
                 {culte?.libelle ?? "Trajet"} · {formatDate(r.trajets_instances.date)}
               </p>
             </div>

@@ -5,6 +5,8 @@ import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/types";
+import { Button, IconButton, Input, Label } from "@/components/ui";
+import { cn } from "@/lib/utils";
 
 type SavedPlace = Database["public"]["Tables"]["saved_places"]["Row"];
 
@@ -21,6 +23,31 @@ export type IconValue = (typeof ICON_OPTIONS)[number]["value"];
 
 export function iconEmoji(icon: string | null): string {
   return ICON_OPTIONS.find((o) => o.value === icon)?.emoji ?? "📍";
+}
+
+/** Choix d'icône : boutons 44 px, nommés, état « choisi » annoncé. */
+function ChoixIcone({ value, onChange }: { value: string; onChange: (v: IconValue) => void }) {
+  return (
+    <div role="group" aria-label="Icône du lieu" className="flex flex-wrap gap-2">
+      {ICON_OPTIONS.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(opt.value)}
+          aria-label={opt.label}
+          aria-pressed={value === opt.value}
+          className={cn(
+            "inline-flex size-11 items-center justify-center rounded-bouton text-xl transition",
+            value === opt.value
+              ? "bg-emeraude-100 ring-2 ring-emeraude-700 dark:bg-emerald-900/50 dark:ring-emeraude-400"
+              : "hover:bg-creme-200 dark:hover:bg-slate-800",
+          )}
+        >
+          <span aria-hidden="true">{opt.emoji}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 type Props = {
@@ -78,7 +105,7 @@ export function SavedPlacesManager({ userId, onClose }: Props) {
     if (!editingId) return;
     const trimmed = form.label.trim();
     if (!trimmed) {
-      toast.error("Le libellé est requis");
+      toast.error("Donne un nom à ce lieu.");
       return;
     }
     setSaving(true);
@@ -113,127 +140,100 @@ export function SavedPlacesManager({ userId, onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-4 bg-black/40">
-      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lieux-titre"
+        className="w-full max-w-md rounded-carte bg-white shadow-flottante dark:bg-slate-900"
+      >
+        <div className="flex items-center justify-between border-b border-creme-200 px-5 py-3 dark:border-slate-700">
+          <h2 id="lieux-titre" className="text-lg font-bold text-ardoise dark:text-slate-100">
             Mes lieux favoris
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition"
-            aria-label="Fermer"
-          >
-            <X className="size-4" />
-          </button>
+          <IconButton onClick={onClose} aria-label="Fermer" icon={<X className="size-5" />} />
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto px-5 py-4 space-y-2">
+        <div className="max-h-[60vh] space-y-2 overflow-y-auto px-5 py-4">
           {loading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="size-5 animate-spin text-slate-400" />
+            <div className="flex justify-center py-8" aria-busy="true">
+              <Loader2 className="size-5 text-ardoise-pale motion-safe:animate-spin" aria-hidden="true" />
+              <span className="sr-only">Chargement de tes lieux</span>
             </div>
           ) : places.length === 0 ? (
-            <p className="text-center text-sm text-slate-500 py-6">
-              Aucun lieu enregistré.
+            <p className="py-6 text-center text-base text-ardoise-pale dark:text-slate-400">
+              Aucun lieu pour l&apos;instant.
             </p>
           ) : (
             places.map((place) =>
               editingId === place.id ? (
                 <div
                   key={place.id}
-                  className="rounded-lg border border-emerald-300 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/30 p-3 space-y-2"
+                  className="space-y-3 rounded-bouton border border-emeraude-200 bg-emeraude-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/30"
                 >
-                  <div className="flex gap-2 flex-wrap">
-                    {ICON_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setForm((f) => ({ ...f, icon: opt.value }))}
-                        title={opt.label}
-                        className={`text-lg rounded-md px-2 py-1 transition ${
-                          form.icon === opt.value
-                            ? "bg-emerald-200 dark:bg-emerald-700"
-                            : "hover:bg-slate-100 dark:hover:bg-slate-800"
-                        }`}
-                      >
-                        {opt.emoji}
-                      </button>
-                    ))}
+                  <ChoixIcone value={form.icon} onChange={(v) => setForm((f) => ({ ...f, icon: v }))} />
+                  <div>
+                    <Label htmlFor={`lieu-nom-${place.id}`}>Nom du lieu</Label>
+                    <Input
+                      id={`lieu-nom-${place.id}`}
+                      type="text"
+                      value={form.label}
+                      onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
+                      placeholder="Maison, Travail…"
+                      autoFocus
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void saveEdit();
+                        if (e.key === "Escape") cancelEdit();
+                      }}
+                    />
                   </div>
-                  <input
-                    type="text"
-                    value={form.label}
-                    onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
-                    placeholder="Libellé"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-emerald-400 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void saveEdit();
-                      if (e.key === "Escape") cancelEdit();
-                    }}
-                  />
-                  <div className="flex gap-2 justify-end">
-                    <button
-                      type="button"
-                      onClick={cancelEdit}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-                    >
+                  <div className="flex justify-end gap-2">
+                    <Button variant="secondaire" size="sm" onClick={cancelEdit}>
                       Annuler
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void saveEdit()}
-                      disabled={saving}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50 transition"
-                    >
-                      {saving && <Loader2 className="size-3 animate-spin" />}
-                      Sauvegarder
-                    </button>
+                    </Button>
+                    <Button size="sm" onClick={() => void saveEdit()} loading={saving}>
+                      Enregistrer
+                    </Button>
                   </div>
                 </div>
               ) : (
                 <div
                   key={place.id}
-                  className="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 bg-white dark:bg-slate-800/40"
+                  className="flex items-center gap-2 rounded-bouton border border-creme-200 bg-white py-1 pl-3 pr-1 dark:border-slate-700 dark:bg-slate-800/40"
                 >
-                  <span className="text-lg shrink-0">{iconEmoji(place.icon)}</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                      {place.label}
-                    </p>
-                    <p className="text-xs text-slate-500 truncate">{place.adresse}</p>
+                  <span className="shrink-0 text-lg" aria-hidden="true">
+                    {iconEmoji(place.icon)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-base font-semibold text-ardoise dark:text-slate-100">{place.label}</p>
+                    <p className="truncate text-sm text-ardoise-pale dark:text-slate-400">{place.adresse}</p>
                   </div>
-                  <button
-                    type="button"
+                  <IconButton
                     onClick={() => startEdit(place)}
-                    title="Modifier le libellé"
-                    className="rounded-md p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition dark:hover:text-slate-200 dark:hover:bg-slate-700"
-                  >
-                    <Pencil className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
+                    aria-label={`Renommer ${place.label}`}
+                    icon={<Pencil className="size-5" />}
+                  />
+                  <IconButton
                     onClick={() => void deletePlace(place.id)}
                     disabled={deletingId === place.id}
-                    title="Supprimer"
-                    className="rounded-md p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 transition disabled:opacity-50 dark:hover:text-red-400 dark:hover:bg-red-950/40"
-                  >
-                    {deletingId === place.id ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="size-3.5" />
-                    )}
-                  </button>
+                    aria-label={`Supprimer ${place.label}`}
+                    className="hover:text-erreur-texte"
+                    icon={
+                      deletingId === place.id ? (
+                        <Loader2 className="size-5 motion-safe:animate-spin" />
+                      ) : (
+                        <Trash2 className="size-5" />
+                      )
+                    }
+                  />
                 </div>
               ),
             )
           )}
         </div>
 
-        <div className="border-t border-slate-200 dark:border-slate-700 px-5 py-3">
-          <p className="text-xs text-slate-500 text-center">
+        <div className="border-t border-creme-200 px-5 py-3 dark:border-slate-700">
+          <p className="text-center text-sm text-ardoise-pale dark:text-slate-400">
             {places.length}/8 lieux enregistrés
           </p>
         </div>
@@ -267,7 +267,7 @@ export function AddSavedPlaceModal({
   async function save() {
     const trimmed = label.trim();
     if (!trimmed) {
-      toast.error("Le libellé est requis");
+      toast.error("Donne un nom à ce lieu.");
       return;
     }
     setSaving(true);
@@ -289,85 +289,53 @@ export function AddSavedPlaceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-4 bg-black/40">
-      <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ajout-lieu-titre"
+        className="w-full max-w-sm rounded-carte bg-white shadow-flottante dark:bg-slate-900"
+      >
+        <div className="flex items-center justify-between border-b border-creme-200 px-5 py-3 dark:border-slate-700">
+          <h2 id="ajout-lieu-titre" className="text-lg font-bold text-ardoise dark:text-slate-100">
             Ajouter un lieu favori
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition"
-            aria-label="Fermer"
-          >
-            <X className="size-4" />
-          </button>
+          <IconButton onClick={onClose} aria-label="Fermer" icon={<X className="size-5" />} />
         </div>
 
-        <div className="px-5 py-4 space-y-3">
-          <p className="text-xs text-slate-500 truncate">{adresse}</p>
+        <div className="space-y-4 px-5 py-4">
+          <p className="truncate text-sm text-ardoise-pale dark:text-slate-400">{adresse}</p>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Icône
-            </label>
-            <div className="flex gap-2 flex-wrap">
-              {ICON_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setIcon(opt.value)}
-                  title={opt.label}
-                  className={`text-lg rounded-md px-2 py-1 transition ${
-                    icon === opt.value
-                      ? "bg-emerald-200 dark:bg-emerald-700"
-                      : "hover:bg-slate-100 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  {opt.emoji}
-                </button>
-              ))}
-            </div>
+            <p className="mb-1.5 text-base font-medium text-ardoise-doux dark:text-slate-300">Icône</p>
+            <ChoixIcone value={icon} onChange={setIcon} />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Libellé
-            </label>
-            <input
+            <Label htmlFor="ajout-lieu-nom">Nom du lieu</Label>
+            <Input
+              id="ajout-lieu-nom"
               type="text"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Ex: Maison, Travail…"
+              placeholder="Maison, Travail…"
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter") void save();
                 if (e.key === "Escape") onClose();
               }}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-400 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
           </div>
         </div>
 
-        <div className="border-t border-slate-200 dark:border-slate-700 px-5 py-3 flex gap-2 justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-          >
+        <div className="flex justify-end gap-2 border-t border-creme-200 px-5 py-3 dark:border-slate-700">
+          <Button variant="secondaire" size="sm" onClick={onClose}>
             Annuler
-          </button>
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={saving || !label.trim()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50 transition"
-          >
-            {saving && <Loader2 className="size-3 animate-spin" />}
-            <Plus className="size-3" />
+          </Button>
+          <Button size="sm" onClick={() => void save()} disabled={!label.trim()} loading={saving}>
+            {!saving && <Plus className="size-4" aria-hidden="true" />}
             Enregistrer
-          </button>
+          </Button>
         </div>
       </div>
     </div>
