@@ -4,6 +4,7 @@ import { HeartHandshake } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
 import { BottomNav } from "@/components/bottom-nav";
+import { LienSignalerBug } from "@/components/bug-report-button";
 import { Avatar } from "@/components/avatar";
 import { Card, EmptyState, buttonVariants } from "@/components/ui";
 import { computeTopScore, type RawStats } from "@/lib/top-score";
@@ -143,6 +144,10 @@ export default async function ClassementPage() {
             ))}
           </ul>
         )}
+
+        <div className="mt-8 flex justify-center sm:hidden">
+          <LienSignalerBug />
+        </div>
       </main>
       <BottomNav
         peutConduire={peutConduire}

@@ -7,9 +7,10 @@ import { toast } from "sonner";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 import {
-  boutonBugAuDessusNavBasse,
+  EVENEMENT_OUVRIR_SIGNALEMENT,
   estChampDeSaisie,
   masquerBoutonBugSurPage,
+  pageAvecNavBasse,
 } from "./bug-report-visibility";
 
 const CATEGORIES = [
@@ -43,11 +44,16 @@ export function BugReportButton() {
     function surFocusOut() {
       setTimeout(majFocus, 0);
     }
+    function surDemandeOuverture() {
+      dialogRef.current?.showModal();
+    }
     document.addEventListener("focusin", majFocus);
     document.addEventListener("focusout", surFocusOut);
+    window.addEventListener(EVENEMENT_OUVRIR_SIGNALEMENT, surDemandeOuverture);
     return () => {
       document.removeEventListener("focusin", majFocus);
       document.removeEventListener("focusout", surFocusOut);
+      window.removeEventListener(EVENEMENT_OUVRIR_SIGNALEMENT, surDemandeOuverture);
     };
   }, []);
 
@@ -107,9 +113,9 @@ export function BugReportButton() {
           icon={<Bug className="size-4" />}
           className={cn(
             "fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-20 opacity-80 shadow-douce hover:opacity-100 focus-visible:opacity-100",
-            // Au-dessus de la navigation basse mobile (h-14 + zone sûre).
-            boutonBugAuDessusNavBasse(pathname) &&
-              "max-sm:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]",
+            // Pages à navigation basse : en mobile le bouton chevaucherait le
+            // contenu ; le lien « Signaler un bug » en bas de page le remplace.
+            pageAvecNavBasse(pathname) && "max-sm:hidden",
           )}
         />
       )}
@@ -196,5 +202,25 @@ export function BugReportButton() {
         </form>
       </dialog>
     </>
+  );
+}
+
+/**
+ * Lien texte « Signaler un bug » à placer en bas d'une page à navigation
+ * basse : il ouvre le formulaire du bouton global (monté dans le layout).
+ */
+export function LienSignalerBug({ className }: { className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event(EVENEMENT_OUVRIR_SIGNALEMENT))}
+      className={cn(
+        "inline-flex min-h-11 items-center gap-2 rounded-bouton px-3 text-sm font-medium text-ardoise-pale underline-offset-4 hover:text-ardoise hover:underline dark:text-slate-400 dark:hover:text-slate-100",
+        className,
+      )}
+    >
+      <Bug className="size-4" aria-hidden="true" />
+      Signaler un bug
+    </button>
   );
 }

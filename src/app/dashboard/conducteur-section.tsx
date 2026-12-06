@@ -40,7 +40,7 @@ import { ConducteurTracking } from "@/components/conducteur-tracking";
 import { RateTripModal } from "@/components/rate-trip-modal";
 import { ProfileRatingBadge } from "@/components/profile-rating-badge";
 import { SendThanksModal } from "@/components/send-thanks-modal";
-import { Badge, Button, EmptyState, IconButton, SeatDots, buttonVariants } from "@/components/ui";
+import { Badge, Button, EmptyState, SeatDots, buttonVariants } from "@/components/ui";
 import { MERCI_PREVENIR, apercuPrevenus, resumePlaces } from "@/lib/conducteur-ui";
 import { vibrationLegere } from "@/lib/confettis";
 import { DemandeActions } from "./demande-actions";
@@ -227,7 +227,7 @@ function TrajetCard({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
+      <div className="border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="font-medium">{trajet.cultes?.libelle ?? "—"}</span>
@@ -252,31 +252,38 @@ function TrajetCard({
             <span className="truncate">{trajet.depart_adresse}</span>
           </div>
         </div>
-        <div className="flex shrink-0 items-center">
-          <IconButton
+        {/* Actions du trajet entier, en libellés texte (cibles ≥ 44 px), comme
+            « Modifier » / « Je ne peux plus » sur chaque date. */}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            variant="secondaire"
+            size="sm"
             onClick={repeatNextWeeks}
-            disabled={repeating}
-            aria-label="Reproduire les 4 prochaines semaines"
-            title="Reproduire les 4 prochaines semaines"
-            icon={<CalendarPlus className="size-5" />}
-            className="hover:text-emeraude-700 dark:hover:text-emeraude-400"
-          />
+            loading={repeating}
+            title="Ajouter ce trajet aux 4 prochaines semaines"
+          >
+            {!repeating && <CalendarPlus className="size-4" aria-hidden="true" />}
+            Répéter 4 semaines
+          </Button>
           <Link
             href={`/trajets/${trajet.id}/edit`}
             aria-label="Modifier ce trajet"
-            title="Modifier ce trajet"
-            className="inline-flex size-11 items-center justify-center rounded-full text-ardoise-pale transition hover:bg-creme-200 hover:text-ardoise dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className={buttonVariants({ variant: "secondaire", size: "sm" })}
           >
-            <Pencil className="size-5" aria-hidden="true" />
+            <Pencil className="size-4" aria-hidden="true" />
+            Modifier
           </Link>
-          <IconButton
+          <Button
+            variant="fantome"
+            size="sm"
             onClick={() => setShowDeleteModal(true)}
             disabled={deleting}
             aria-label="Supprimer ce trajet"
-            title="Supprimer ce trajet"
-            icon={<Trash2 className="size-5" />}
-            className="hover:text-erreur-texte dark:hover:text-red-400"
-          />
+            className="text-erreur-texte hover:bg-erreur-fond dark:text-red-400 dark:hover:bg-slate-800"
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            Supprimer
+          </Button>
         </div>
       </div>
 

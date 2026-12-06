@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
  * Hauteur minimale 44 px pour toutes les tailles tactiles.
  */
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-bouton font-semibold transition motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 rounded-bouton font-semibold transition motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -29,9 +29,11 @@ export const buttonVariants = cva(
         md: "min-h-11 px-4 text-base",
         lg: "min-h-12 px-6 text-base",
       },
-      fullWidth: { true: "w-full" },
+      // Pleine largeur : le bouton doit pouvoir rétrécir à côté d'un voisin
+      // (ex. Retour + Terminer), sinon 100 % + voisin déborde en mobile.
+      fullWidth: { true: "w-full", false: "shrink-0" },
     },
-    defaultVariants: { variant: "primaire", size: "md" },
+    defaultVariants: { variant: "primaire", size: "md", fullWidth: false },
   },
 );
 

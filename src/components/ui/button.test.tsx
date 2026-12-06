@@ -38,6 +38,19 @@ describe("Button", () => {
     expect(btn.className).toContain("bg-erreur-texte");
   });
 
+  it("pleine largeur : peut rétrécir à côté d'un voisin (pas de débordement mobile)", () => {
+    render(
+      <>
+        <Button fullWidth>Terminer mon inscription</Button>
+        <Button>Retour</Button>
+      </>,
+    );
+    const plein = screen.getByRole("button", { name: "Terminer mon inscription" });
+    expect(plein.className).toContain("w-full");
+    expect(plein.className).not.toContain("shrink-0");
+    expect(screen.getByRole("button", { name: "Retour" }).className).toContain("shrink-0");
+  });
+
   it("primaire par défaut", () => {
     render(<Button>Valider</Button>);
     expect(screen.getByRole("button", { name: "Valider" }).className).toContain("bg-emeraude-700");

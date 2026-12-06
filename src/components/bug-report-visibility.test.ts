@@ -1,15 +1,17 @@
 import { describe, it, expect } from "vitest";
 import {
-  boutonBugAuDessusNavBasse,
   estChampDeSaisie,
   masquerBoutonBugSurPage,
+  pageAvecNavBasse,
 } from "./bug-report-visibility";
 
-describe("boutonBugAuDessusNavBasse", () => {
-  it("remonte le bouton sur l'accueil seulement", () => {
-    expect(boutonBugAuDessusNavBasse("/dashboard")).toBe(true);
-    expect(boutonBugAuDessusNavBasse("/classement")).toBe(false);
-    expect(boutonBugAuDessusNavBasse(null)).toBe(false);
+describe("pageAvecNavBasse", () => {
+  it("reconnaît les pages où le bouton flottant chevaucherait la nav basse", () => {
+    expect(pageAvecNavBasse("/dashboard")).toBe(true);
+    expect(pageAvecNavBasse("/classement")).toBe(true);
+    expect(pageAvecNavBasse("/calendrier")).toBe(true);
+    expect(pageAvecNavBasse("/impact")).toBe(false);
+    expect(pageAvecNavBasse(null)).toBe(false);
   });
 });
 

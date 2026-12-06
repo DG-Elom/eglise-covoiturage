@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
 import { BottomNav } from "@/components/bottom-nav";
+import { LienSignalerBug } from "@/components/bug-report-button";
 import { chargerIdentites } from "@/lib/profils-publics";
 import {
   CalendrierView,
@@ -126,6 +127,10 @@ export default async function CalendrierPage() {
           initialYear={now.getFullYear()}
           initialMonth={now.getMonth()}
         />
+
+        <div className="mt-8 flex justify-center sm:hidden">
+          <LienSignalerBug />
+        </div>
       </main>
       <BottomNav peutConduire={peutConduire} peutVoyager={peutVoyager} />
     </>

@@ -4,6 +4,7 @@ import { Car, Search, Plus, AlertCircle, Megaphone, Hand, MapPin, Ticket } from 
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
 import { BottomNav } from "@/components/bottom-nav";
+import { LienSignalerBug } from "@/components/bug-report-button";
 import { DashboardSoundListener } from "@/components/dashboard-sound-listener";
 import { OnlineToggle } from "@/components/online-toggle";
 import { Badge, Card, SectionTitle, buttonVariants } from "@/components/ui";
@@ -502,6 +503,10 @@ export default async function DashboardPage() {
         )}
 
         <TopConducteurs />
+
+        <div className="mt-8 flex justify-center sm:hidden">
+          <LienSignalerBug />
+        </div>
       </main>
       <BottomNav peutConduire={peutConduire} peutVoyager={peutVoyager} />
     </>

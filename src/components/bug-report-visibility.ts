@@ -31,12 +31,19 @@ export function masquerBoutonBugSurPage(pathname: string | null): boolean {
 }
 
 /**
- * Pages où la navigation basse mobile est affichée et où le bouton reste
- * visible : il remonte au-dessus de la barre pour ne pas la recouvrir.
+ * Pages où la navigation basse mobile est affichée : le bouton flottant y
+ * est masqué en mobile (il recouvrait le texte des cartes juste au-dessus de
+ * la barre). Le signalement reste accessible par un lien en bas de page
+ * (`LienSignalerBug`), qui ouvre le même formulaire.
  */
-export function boutonBugAuDessusNavBasse(pathname: string | null): boolean {
-  return pathname === "/dashboard";
+const PAGES_AVEC_NAV_BASSE: readonly string[] = ["/dashboard", "/classement", "/calendrier"];
+
+export function pageAvecNavBasse(pathname: string | null): boolean {
+  return !!pathname && PAGES_AVEC_NAV_BASSE.includes(pathname);
 }
+
+/** Événement qui ouvre le formulaire de signalement depuis un lien de page. */
+export const EVENEMENT_OUVRIR_SIGNALEMENT = "icc:ouvrir-signalement-bug";
 
 /** Vrai si l'élément ouvre un clavier ou une saisie (input texte, textarea, select, contenteditable). */
 export function estChampDeSaisie(el: Element | null): boolean {
