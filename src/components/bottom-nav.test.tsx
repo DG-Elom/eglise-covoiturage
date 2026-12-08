@@ -23,6 +23,9 @@ describe("BottomNav", () => {
     const accueil = screen.getByRole("link", { name: "Accueil" });
     expect(accueil.getAttribute("aria-current")).toBe("page");
     expect(accueil.className).toContain("min-h-14");
+    // La page courante se distingue aussi par la graisse, pas par la couleur seule.
+    expect(accueil.className).toContain("font-bold");
+    expect(screen.getByRole("link", { name: "Trouver" }).className).not.toContain("font-bold");
     expect(screen.getByRole("link", { name: "Trouver" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("link", { name: "Proposer" }).getAttribute("href")).toBe("/trajets/nouveau");
   });
