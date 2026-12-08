@@ -52,13 +52,13 @@ export function BottomNav({
                   href={href}
                   aria-current={actif ? "page" : undefined}
                   className={cn(
-                    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-sm font-medium focus-visible:-outline-offset-2",
+                    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-sm focus-visible:-outline-offset-2",
                     actif
-                      ? "text-emeraude-700 dark:text-emeraude-400"
-                      : "text-ardoise-pale hover:text-ardoise dark:text-slate-400 dark:hover:text-slate-100",
+                      ? "font-bold text-emeraude-700 dark:text-emeraude-400"
+                      : "font-medium text-ardoise-pale hover:text-ardoise dark:text-slate-400 dark:hover:text-slate-100",
                   )}
                 >
-                  <Icon className="size-6" strokeWidth={2} aria-hidden="true" />
+                  <Icon className="size-6" strokeWidth={actif ? 2.5 : 2} aria-hidden="true" />
                   {label}
                 </Link>
               </li>

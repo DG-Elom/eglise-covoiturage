@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Calendar, Clock, MapPin, Navigation, Plus } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { buttonVariants } from "@/components/ui";
 import { formatDistance } from "@/lib/distance";
 
 export type DemandeProcheRow = {
@@ -51,7 +52,7 @@ export function DemandesProchesSection({
       {demandes.map((d) => (
         <li
           key={d.id}
-          className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-800/60 dark:bg-amber-950/20"
+          className="rounded-carte border border-corail-100 bg-corail-50 p-4 dark:border-orange-900/50 dark:bg-orange-950/20"
         >
           <div className="flex items-start gap-3">
             <Avatar
@@ -63,48 +64,48 @@ export function DemandesProchesSection({
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-medium">
+                <span className="text-base font-semibold text-ardoise dark:text-slate-100">
                   {d.passager?.prenom} {d.passager?.nom}
                 </span>
-                <span className="text-xs text-slate-500">
+                <span className="text-sm text-ardoise-pale dark:text-slate-400">
                   {d.culte?.libelle}
                 </span>
               </div>
-              <div className="mt-1 flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
-                <Calendar className="size-3 shrink-0" />
+              <div className="mt-1 flex items-start gap-1.5 text-sm text-ardoise-doux dark:text-slate-300">
+                <Calendar className="mt-0.5 size-4 shrink-0" />
                 <span>
                   {formatDate(d.date)}
                   {d.culte?.heure ? ` à ${d.culte.heure.slice(0, 5)}` : ""} ·{" "}
                   {SENS_LABEL[d.sens]}
                 </span>
               </div>
-              <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                <MapPin className="size-3 shrink-0" />
+              <div className="mt-1 flex items-start gap-1.5 text-sm text-ardoise-pale dark:text-slate-400">
+                <MapPin className="mt-0.5 size-4 shrink-0" />
                 <span className="truncate">{d.pickup_adresse}</span>
               </div>
-              <div className="mt-1 flex items-center gap-1 text-xs">
-                <Navigation className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <div className="mt-1 flex items-start gap-1.5 text-sm">
+                <Navigation className="mt-0.5 size-4 shrink-0 text-emeraude-700 dark:text-emeraude-400" />
                 {d.distance ? (
-                  <span className="font-medium text-emerald-700 dark:text-emerald-300">
+                  <span className="font-medium text-emeraude-texte dark:text-emeraude-300">
                     À {formatDistance(d.distance.km)} de ton départ
-                    <span className="font-normal text-slate-500">
+                    <span className="font-normal text-ardoise-pale dark:text-slate-400">
                       {" "}
                       (à vol d&apos;oiseau
                       {d.distance.compatible ? "" : ", depuis un autre de tes trajets"})
                     </span>
                   </span>
                 ) : (
-                  <span className="text-slate-500">
+                  <span className="text-ardoise-pale dark:text-slate-400">
                     Distance inconnue : crée un trajet pour la voir
                   </span>
                 )}
               </div>
-              <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                <Clock className="size-3 shrink-0" />
+              <div className="mt-1 flex items-start gap-1.5 text-sm text-ardoise-pale dark:text-slate-400">
+                <Clock className="mt-0.5 size-4 shrink-0" />
                 <span>Demandée le {formatDemandeeLe(d.created_at)}</span>
               </div>
               {d.notes && (
-                <p className="mt-1 text-xs italic text-slate-500">
+                <p className="mt-1 text-sm italic text-ardoise-pale dark:text-slate-400">
                   « {d.notes} »
                 </p>
               )}
@@ -112,10 +113,12 @@ export function DemandesProchesSection({
                 {d.culte && (
                   <Link
                     href={`/trajets/nouveau?culte=${d.culte.id}&date=${d.date}&sens=${d.sens}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 transition"
+                    className={buttonVariants({ variant: "primaire", size: "sm" })}
                   >
-                    <Plus className="size-3.5" />
-                    Proposer un trajet
+                    <Plus className="size-4" aria-hidden="true" />
+                    {d.passager?.prenom
+                      ? `Proposer un trajet à ${d.passager.prenom}`
+                      : "Proposer un trajet"}
                   </Link>
                 )}
               </div>
