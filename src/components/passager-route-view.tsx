@@ -105,8 +105,11 @@ export function PassagerRouteView({
 
   if (passengers === null) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
-        <Loader2 className="size-3.5 animate-spin" />
+      <div
+        role="status"
+        className="flex items-center gap-2 rounded-bouton border border-creme-200 bg-creme-50 px-3 py-2 text-sm text-ardoise-doux dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300"
+      >
+        <Loader2 className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
         Chargement de l&apos;itinéraire…
       </div>
     );

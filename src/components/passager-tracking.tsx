@@ -8,6 +8,7 @@ import { Map } from "@/components/map";
 import { geocodeAddress } from "@/lib/mapbox";
 import { haversineKm, etaMinutes, formatDistance, type LatLng } from "@/lib/distance";
 import { SosButton } from "@/components/sos-button";
+import { Button } from "@/components/ui";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 type Pos = LatLng & { ts: number };
@@ -162,9 +163,12 @@ export function PassagerTracking({
   return (
     <div className="space-y-3">
       {isClose && (
-        <div className="rounded-lg border-2 border-red-500 bg-red-50 p-3 text-red-900 animate-pulse dark:bg-red-950/40 dark:text-red-100">
+        <div
+          role="status"
+          className="rounded-bouton border-2 border-erreur bg-erreur-fond p-3 text-erreur-texte motion-safe:animate-pulse dark:bg-red-950/40 dark:text-red-100"
+        >
           <div className="flex items-center gap-2">
-            <span className="size-3 rounded-full bg-red-500 animate-ping" />
+            <span aria-hidden="true" className="size-3 rounded-full bg-erreur motion-safe:animate-ping" />
             <span className="font-semibold">
               Le conducteur arrive — {distanceKm !== null && formatDistance(distanceKm)} ·
               ~{eta} min
@@ -174,8 +178,11 @@ export function PassagerTracking({
       )}
 
       {waiting && (
-        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-          <Loader2 className="size-3.5 animate-spin" />
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-bouton border border-creme-200 bg-white p-3 text-sm text-ardoise-doux dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+        >
+          <Loader2 className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
           En attente du démarrage du conducteur…
         </div>
       )}
@@ -184,11 +191,11 @@ export function PassagerTracking({
         <>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="inline-flex items-center gap-1.5">
-              <Navigation className="size-4 text-emerald-600" />
+              <Navigation className="size-4 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
               <strong>{distanceKm !== null && formatDistance(distanceKm)}</strong>
             </span>
-            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-              <Clock className="size-4" />
+            <span className="inline-flex items-center gap-1.5 text-ardoise-doux dark:text-slate-300">
+              <Clock className="size-4" aria-hidden="true" />
               ~{eta} min
             </span>
           </div>
@@ -212,40 +219,33 @@ export function PassagerTracking({
                 color: "#10b981",
               },
             ]}
-            className="h-56 w-full rounded-lg overflow-hidden"
+            className="h-56 w-full overflow-hidden rounded-bouton"
           />
         </>
       )}
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {!soundEnabled ? (
-          <button
-            type="button"
-            onClick={enableSound}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            <Volume2 className="size-3" />
+          <Button variant="secondaire" size="sm" onClick={enableSound}>
+            <Volume2 className="size-4" aria-hidden="true" />
             Activer l&apos;alerte sonore
-          </button>
+          </Button>
         ) : (
-          <span className="inline-flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-500">
-            <Volume2 className="size-3 text-emerald-600" />
+          <span className="inline-flex min-h-11 items-center gap-1.5 text-sm text-ardoise-pale dark:text-slate-400">
+            <Volume2 className="size-4 text-emeraude-700 dark:text-emeraude-400" aria-hidden="true" />
             Alerte sonore activée
           </span>
         )}
-        <button
-          type="button"
+        <Button
+          variant="secondaire"
+          size="sm"
           onClick={() => void shareTrajet()}
-          disabled={sharing || reservationStatut !== "accepted"}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+          disabled={reservationStatut !== "accepted"}
+          loading={sharing}
         >
-          {sharing ? (
-            <Loader2 className="size-3 animate-spin" />
-          ) : (
-            <Share2 className="size-3" />
-          )}
+          {!sharing && <Share2 className="size-4" aria-hidden="true" />}
           Partager mon trajet en live
-        </button>
+        </Button>
         <SosButton emergencyName={emergencyName} emergencyPhone={emergencyPhone} />
       </div>
     </div>

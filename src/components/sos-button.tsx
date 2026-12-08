@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Phone, X } from "lucide-react";
+import { Button, IconButton } from "@/components/ui";
 
 export function SosButton({
   emergencyName,
@@ -14,15 +15,15 @@ export function SosButton({
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="danger"
+        size="sm"
         onClick={() => setOpen(true)}
-        aria-label="Bouton d'urgence"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800 hover:bg-red-100 transition active:scale-95 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200 dark:hover:bg-red-900/40"
+        aria-label="SOS, numéros d'urgence"
       >
-        <AlertTriangle className="size-3.5" />
+        <AlertTriangle className="size-4" aria-hidden="true" />
         SOS
-      </button>
+      </Button>
 
       {open && (
         <div
@@ -30,24 +31,23 @@ export function SosButton({
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titre-sos"
+            className="w-full max-w-sm rounded-carte bg-white p-5 shadow-flottante dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-red-700 dark:text-red-300">
-                <AlertTriangle className="size-5" />
+              <h2
+                id="titre-sos"
+                className="flex items-center gap-2 text-lg font-bold text-erreur-texte dark:text-red-300"
+              >
+                <AlertTriangle className="size-5" aria-hidden="true" />
                 Urgence
               </h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                aria-label="Fermer"
-              >
-                <X className="size-4" />
-              </button>
+              <IconButton aria-label="Fermer" onClick={() => setOpen(false)} icon={<X className="size-5" />} />
             </div>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-2 text-base text-ardoise-doux dark:text-slate-300">
               En cas de danger immédiat, appelle directement les services d&apos;urgence.
             </p>
 
@@ -87,7 +87,7 @@ export function SosButton({
             </div>
 
             {!emergencyPhone && (
-              <p className="mt-4 text-xs text-slate-500">
+              <p className="mt-4 text-sm text-ardoise-pale dark:text-slate-400">
                 Tu n&apos;as pas configuré de contact d&apos;urgence. Va dans ton
                 profil pour en ajouter un.
               </p>
@@ -114,17 +114,17 @@ function SosLink({
     tone === "red"
       ? "border-red-300 bg-red-50 text-red-900 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-100 dark:hover:bg-red-900/40"
       : tone === "emerald"
-        ? "border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100 dark:hover:bg-emerald-900/40"
+        ? "border-emeraude-300 bg-emeraude-50 text-emeraude-900 hover:bg-emeraude-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100 dark:hover:bg-emerald-900/40"
         : "border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-100 dark:hover:bg-slate-700";
   return (
     <a
       href={`tel:${tel}`}
-      className={`flex items-center gap-3 rounded-lg border p-3 transition active:scale-[0.98] ${cls}`}
+      className={`flex min-h-14 items-center gap-3 rounded-bouton border p-3 transition motion-safe:active:scale-[0.98] ${cls}`}
     >
-      <Phone className="size-5 shrink-0" />
+      <Phone className="size-5 shrink-0" aria-hidden="true" />
       <div className="min-w-0">
         <p className="font-semibold leading-tight">{label}</p>
-        <p className="text-xs opacity-80">{sublabel}</p>
+        <p className="text-sm">{sublabel}</p>
       </div>
     </a>
   );
