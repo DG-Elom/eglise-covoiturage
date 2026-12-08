@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Calendar, MapPin, Trash2, Loader2, Car, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { confirmToast } from "@/lib/confirm";
+import { Badge, IconButton, buttonVariants } from "@/components/ui";
+import { cn } from "@/lib/utils";
 
 type DriverSuggestion = {
   trajet_id: string;
@@ -40,19 +42,19 @@ const SENS_LABEL: Record<DemandePassagerRow["sens"], string> = {
 
 const STATUT_BADGE: Record<
   DemandePassagerRow["statut"],
-  { label: string; cls: string }
+  { label: string; tone: "attente" | "succes" | "complet" }
 > = {
   active: {
     label: "En attente",
-    cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
+    tone: "attente",
   },
   matched: {
     label: "Conducteur trouvé",
-    cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200",
+    tone: "succes",
   },
   annulee: {
     label: "Annulée",
-    cls: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    tone: "complet",
   },
 };
 
@@ -86,7 +88,8 @@ function DemandeItem({ demande }: { demande: DemandePassagerRow }) {
 
   async function annuler() {
     const ok = await confirmToast("Annuler cette demande ?", {
-      confirmLabel: "Annuler",
+      confirmLabel: "Oui, annuler la demande",
+      cancelLabel: "Garder ma demande",
       destructive: true,
     });
     if (!ok) return;
@@ -108,27 +111,23 @@ function DemandeItem({ demande }: { demande: DemandePassagerRow }) {
   const busy = pending || deleting;
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+    <li className="rounded-carte border border-creme-200 bg-white p-4 shadow-carte dark:border-slate-800 dark:bg-slate-900">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-medium">
+            <span className="font-semibold text-ardoise dark:text-slate-100">
               {demande.culte?.libelle ?? "Trajet"}
             </span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${badge.cls}`}
-            >
-              {badge.label}
-            </span>
+            <Badge tone={badge.tone}>{badge.label}</Badge>
           </div>
-          <div className="mt-1 flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
-            <Calendar className="size-3 shrink-0" />
+          <div className="mt-1 flex items-center gap-1.5 text-sm text-ardoise-doux dark:text-slate-300">
+            <Calendar className="size-4 shrink-0" aria-hidden="true" />
             <span>
               {formatDate(demande.date)} · {SENS_LABEL[demande.sens]}
             </span>
           </div>
-          <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-            <MapPin className="size-3 shrink-0" />
+          <div className="mt-1 flex items-center gap-1.5 text-sm text-ardoise-pale dark:text-slate-400">
+            <MapPin className="size-4 shrink-0" aria-hidden="true" />
             <span className="truncate">{demande.pickup_adresse}</span>
           </div>
           {demande.statut === "active" && (
@@ -136,19 +135,20 @@ function DemandeItem({ demande }: { demande: DemandePassagerRow }) {
           )}
         </div>
         {demande.statut === "active" && (
-          <button
-            type="button"
+          <IconButton
+            variant="contour"
+            aria-label="Annuler cette demande"
             onClick={() => void annuler()}
             disabled={busy}
-            aria-label="Annuler cette demande"
-            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50 transition dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-red-950/40"
-          >
-            {busy ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="size-3.5" />
-            )}
-          </button>
+            className="hover:bg-erreur-fond hover:text-erreur-texte dark:hover:bg-red-950/40 dark:hover:text-red-300"
+            icon={
+              busy ? (
+                <Loader2 className="size-5 motion-safe:animate-spin" />
+              ) : (
+                <Trash2 className="size-5" />
+              )
+            }
+          />
         )}
       </div>
     </li>
@@ -185,8 +185,8 @@ function NearestDriver({ demandeId }: { demandeId: string }) {
 
   if (loading) {
     return (
-      <div className="mt-2 flex items-center gap-1 text-xs text-slate-400">
-        <Loader2 className="size-3 shrink-0 animate-spin" />
+      <div className="mt-2 flex items-center gap-1.5 text-sm text-ardoise-pale dark:text-slate-400">
+        <Loader2 className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
         <span>Recherche d&apos;un conducteur…</span>
       </div>
     );
@@ -199,20 +199,20 @@ function NearestDriver({ demandeId }: { demandeId: string }) {
     : "Un conducteur";
 
   return (
-    <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-2.5 py-2 dark:border-emerald-800/60 dark:bg-emerald-950/20">
-      <div className="flex items-center gap-1.5 text-xs text-emerald-800 dark:text-emerald-200">
-        <Car className="size-3.5 shrink-0" />
-        <span className="min-w-0 truncate">
+    <div className="mt-2 rounded-bouton border border-emeraude-200 bg-emeraude-50 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/20">
+      <div className="flex items-start gap-1.5 text-sm text-emeraude-800 dark:text-emerald-200">
+        <Car className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0">
           Conducteur le plus proche : <span className="font-medium">{nom}</span>{" "}
           · {formatKmFr(best.distance_km)}
         </span>
       </div>
       <Link
         href={`/trajets/recherche?culte=${best.culte_id}&date=${best.date}&sens=${best.demande_sens}`}
-        className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-300"
+        className={cn(buttonVariants({ variant: "secondaire", size: "sm" }), "mt-2")}
       >
         Réserver
-        <ArrowRight className="size-3" />
+        <ArrowRight className="size-4" aria-hidden="true" />
       </Link>
     </div>
   );

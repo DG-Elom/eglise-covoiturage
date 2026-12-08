@@ -175,18 +175,18 @@ function ReservationCard({
       : null;
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900">
+    <li className="overflow-hidden rounded-carte border border-creme-200 bg-white shadow-carte dark:border-slate-800 dark:bg-slate-900">
       <div className="flex items-start justify-between border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
         <div>
-          <div className="font-medium">{culte?.libelle ?? "—"}</div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 capitalize dark:text-slate-400">
-            <Calendar className="size-3" />
+          <div className="font-semibold text-ardoise dark:text-slate-100">{culte?.libelle ?? "—"}</div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm capitalize text-ardoise-pale dark:text-slate-400">
+            <Calendar className="size-4" aria-hidden="true" />
             {dateLabel} · {culte?.heure.slice(0, 5)}
-            <span className="text-slate-400 dark:text-slate-500">·</span>
+            <span aria-hidden="true">·</span>
             {reservation.sens === "aller" ? "Aller" : "Retour"}
           </div>
           {trajet?.heure_depart && (
-            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 text-sm text-ardoise-pale dark:text-slate-400">
               Départ à <strong>{trajet.heure_depart.slice(0, 5)}</strong>
             </div>
           )}
@@ -202,8 +202,8 @@ function ReservationCard({
 
       <div className="space-y-2 px-4 py-3 text-sm">
         {reservation.statut === "accepted" && conducteur && (
-          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 space-y-2 dark:bg-emerald-950/40 dark:border-emerald-800">
-            <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
+          <div className="space-y-2 rounded-bouton border border-emeraude-200 bg-emeraude-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
+            <div className="flex items-center gap-2 text-emeraude-900 dark:text-emerald-200">
               <Avatar
                 userId={conducteur.id}
                 photoUrl={conducteur.photo_url}
@@ -221,32 +221,32 @@ function ReservationCard({
                 <>
                   <a
                     href={`tel:${conducteur.telephone}`}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
+                    className={buttonVariants({ variant: "secondaire", size: "sm" })}
                   >
-                    <Phone className="size-3" />
+                    <Phone className="size-4" aria-hidden="true" />
                     {conducteur.telephone}
                   </a>
                   <a
                     href={`sms:${conducteur.telephone}?body=${encodeURIComponent(
                       `Bonjour ${conducteur.prenom}, c'est ${myPrenom} pour notre covoiturage ICC Metz 🚗`,
                     )}`}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
+                    className={buttonVariants({ variant: "secondaire", size: "sm" })}
                   >
-                    <MessageSquareText className="size-3" />
+                    <MessageSquareText className="size-4" aria-hidden="true" />
                     SMS
                   </a>
                 </>
               )}
               <Link
                 href={`/messages/${reservation.id}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs hover:bg-emerald-50 transition dark:border-emerald-700 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
+                className={buttonVariants({ variant: "secondaire", size: "sm" })}
               >
-                <MessageCircle className="size-3" />
+                <MessageCircle className="size-4" aria-hidden="true" />
                 Discuter
               </Link>
               {conducteur.voiture_modele && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-emerald-900 dark:text-emerald-200">
-                  <Car className="size-3" />
+                <span className="inline-flex items-center gap-1.5 text-sm text-emeraude-900 dark:text-emerald-200">
+                  <Car className="size-4" aria-hidden="true" />
                   {conducteur.voiture_modele}
                   {conducteur.voiture_couleur && ` · ${conducteur.voiture_couleur}`}
                 </span>
@@ -262,7 +262,7 @@ function ReservationCard({
             </div>
 
             {inst && inst.date === new Date().toISOString().slice(0, 10) && (
-              <div className="pt-2 border-t border-emerald-200 dark:border-emerald-800">
+              <div className="pt-2 border-t border-emeraude-200 dark:border-emerald-800">
                 <PassagerTracking
                   emergencyName={emergencyName}
                   emergencyPhone={emergencyPhone}
@@ -275,7 +275,7 @@ function ReservationCard({
             )}
 
             {inst && trajet && (
-              <div className="pt-2 border-t border-emerald-200 dark:border-emerald-800">
+              <div className="pt-2 border-t border-emeraude-200 dark:border-emerald-800">
                 <PassagerRouteView
                   trajetInstanceId={inst.id}
                   conducteurAdresse={trajet.depart_adresse}
@@ -292,18 +292,18 @@ function ReservationCard({
         )}
 
         {reservation.statut === "pending" && (
-          <p className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300">
-            <Clock className="size-3.5" />
+          <p className="flex items-center gap-1.5 text-sm text-corail-texte dark:text-orange-300">
+            <Clock className="size-4" aria-hidden="true" />
             En attente de la réponse du conducteur.
           </p>
         )}
 
-        <div className="text-xs text-slate-500 flex items-start gap-1.5 dark:text-slate-400">
-          <MapPin className="size-3.5 mt-0.5 shrink-0" />
+        <div className="flex items-start gap-1.5 text-sm text-ardoise-pale dark:text-slate-400">
+          <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div>
             <div>Pickup : {reservation.pickup_adresse}</div>
             {trajet?.depart_adresse && (
-              <div className="text-slate-400 dark:text-slate-500">
+              <div>
                 Conducteur part de : {trajet.depart_adresse}
               </div>
             )}
@@ -311,13 +311,13 @@ function ReservationCard({
         </div>
 
         {reservation.statut === "cancelled" && reservation.annulee_par === "conducteur" && (
-          <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600 dark:text-slate-400">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-ardoise-doux dark:text-slate-300">
             <span>Annulée par le conducteur{motifAnnulation ? ` · ${motifAnnulation}` : ""}</span>
             <Link
               href={`/messages/${reservation.id}`}
-              className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+              className="inline-flex min-h-11 items-center gap-1 font-medium underline underline-offset-2"
             >
-              <MessageCircle className="size-3" />
+              <MessageCircle className="size-4" aria-hidden="true" />
               Message
             </Link>
           </p>
@@ -350,23 +350,15 @@ function ReservationCard({
         {reservation.statut === "completed" && conducteur && (
           <div className="pt-1 flex flex-wrap gap-2">
             {!rated && (
-              <button
-                type="button"
-                onClick={() => setShowRateModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs text-amber-800 hover:bg-amber-100 transition dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/40"
-              >
-                <Star className="size-3" />
+              <Button variant="secondaire" size="sm" onClick={() => setShowRateModal(true)}>
+                <Star className="size-4" aria-hidden="true" />
                 Noter ton trajet
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={() => setShowThanksModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800 hover:bg-emerald-100 transition dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
-            >
-              <Heart className="size-3" />
+            <Button variant="secondaire" size="sm" onClick={() => setShowThanksModal(true)}>
+              <Heart className="size-4" aria-hidden="true" />
               Remercier
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -408,7 +400,7 @@ function VoitureVignette({ url }: { url: string }) {
       <button
         type="button"
         onClick={() => setZoomed(true)}
-        className="relative shrink-0 overflow-hidden rounded border border-emerald-300 dark:border-emerald-700 cursor-zoom-in"
+        className="relative shrink-0 overflow-hidden rounded border border-emeraude-300 dark:border-emerald-700 cursor-zoom-in"
         style={{ width: 64, height: 48 }}
         aria-label="Voir la photo de la voiture"
       >
@@ -429,7 +421,7 @@ function VoitureVignette({ url }: { url: string }) {
           />
           <button
             type="button"
-            className="absolute top-4 right-4 rounded-full bg-white/20 p-2 text-white hover:bg-white/30 transition"
+            className="absolute top-4 right-4 rounded-full bg-white/20 p-3 text-white hover:bg-white/30 transition"
             onClick={() => setZoomed(false)}
             aria-label="Fermer"
           >
