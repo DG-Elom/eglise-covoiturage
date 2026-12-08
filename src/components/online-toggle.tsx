@@ -71,24 +71,26 @@ export function OnlineToggle({
       type="button"
       onClick={toggle}
       disabled={busy || pending}
-      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition active:scale-[0.99] ${
+      aria-pressed={Boolean(showAvailable)}
+      className={`flex items-center justify-between gap-3 rounded-carte border px-4 py-3 text-left transition active:scale-[0.99] ${
         showAvailable
-          ? "border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100 dark:hover:bg-emerald-900/40"
-          : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500"
+          ? "border-emeraude-300 bg-emeraude-50 text-emeraude-900 hover:bg-emeraude-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100 dark:hover:bg-emerald-900/40"
+          : "border-creme-300 bg-white text-ardoise hover:bg-creme-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-500"
       }`}
     >
       <div>
         <p className="flex items-center gap-2 text-sm font-semibold">
           <span
+            aria-hidden="true"
             className={`inline-block size-2 rounded-full ${
               showAvailable
-                ? "bg-emerald-500 animate-pulse"
+                ? "bg-emeraude-500 motion-safe:animate-pulse"
                 : "bg-slate-300 dark:bg-slate-600"
             }`}
           />
           {showAvailable ? "Disponible cette semaine" : "Pas disponible"}
         </p>
-        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+        <p className="mt-0.5 text-sm text-ardoise-doux dark:text-slate-300">
           {showAvailable
             ? "Les passagers verront que tu peux conduire dimanche"
             : "Active si tu peux dépanner cette semaine"}

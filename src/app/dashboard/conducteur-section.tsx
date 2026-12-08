@@ -40,7 +40,7 @@ import { ConducteurTracking } from "@/components/conducteur-tracking";
 import { RateTripModal } from "@/components/rate-trip-modal";
 import { ProfileRatingBadge } from "@/components/profile-rating-badge";
 import { SendThanksModal } from "@/components/send-thanks-modal";
-import { Badge, Button, EmptyState, SeatDots, buttonVariants } from "@/components/ui";
+import { Badge, Button, EmptyState, IconButton, SeatDots, StatusBadge, buttonVariants } from "@/components/ui";
 import { MERCI_PREVENIR, apercuPrevenus, resumePlaces } from "@/lib/conducteur-ui";
 import { vibrationLegere } from "@/lib/confettis";
 import { DemandeActions } from "./demande-actions";
@@ -226,12 +226,12 @@ function TrajetCard({
       : null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900">
+    <div className="overflow-hidden rounded-carte border border-creme-200 bg-white shadow-carte dark:border-slate-800 dark:bg-slate-900">
       <div className="border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-950">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-medium">{trajet.cultes?.libelle ?? "—"}</span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="font-semibold text-ardoise dark:text-slate-100">{trajet.cultes?.libelle ?? "—"}</span>
+            <span className="text-sm text-ardoise-pale dark:text-slate-400">
               {trajet.cultes && formatProgramme({
                 jours_semaine: trajet.cultes.jours_semaine ?? [],
                 date_debut: trajet.cultes.date_debut ?? null,
@@ -240,15 +240,15 @@ function TrajetCard({
               })} ·{" "}
               {trajet.cultes?.heure.slice(0, 5)}
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-sm text-ardoise-pale dark:text-slate-400">
               · {SENS_LABEL[trajet.sens]} · {trajet.places_total} place(s)
             </span>
           </div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-1 text-sm text-ardoise-pale dark:text-slate-400">
             Départ à <strong>{trajet.heure_depart.slice(0, 5)}</strong>
           </div>
-          <div className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-            <MapPin className="size-3" />
+          <div className="mt-1 flex items-center gap-1.5 text-sm text-ardoise-pale dark:text-slate-400">
+            <MapPin className="size-4" aria-hidden="true" />
             <span className="truncate">{trajet.depart_adresse}</span>
           </div>
         </div>
@@ -317,24 +317,19 @@ function TrajetCard({
           />
         ))}
         {instances.length === 0 && (
-          <p className="px-4 py-3 text-sm text-slate-500">Aucune date à venir.</p>
+          <p className="px-4 py-3 text-sm text-ardoise-pale dark:text-slate-400">Aucune date à venir.</p>
         )}
         {futureInstancesCount < 4 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/60 px-4 py-3 dark:bg-emerald-950/20">
-            <p className="text-xs text-emerald-900 dark:text-emerald-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-emeraude-50 px-4 py-3 dark:bg-emerald-950/20">
+            <p className="text-sm text-emeraude-900 dark:text-emerald-200">
               {jourLabel
                 ? `Tu fais ça chaque ${jourLabel} ? Programme les 4 prochaines semaines en un clic.`
                 : "Programme les 4 prochaines semaines en un clic."}
             </p>
-            <button
-              type="button"
-              onClick={repeatNextWeeks}
-              disabled={repeating}
-              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50 transition"
-            >
-              <CalendarPlus className="size-3.5" />
-              {repeating ? "..." : "Reproduire 4 semaines"}
-            </button>
+            <Button size="sm" onClick={repeatNextWeeks} loading={repeating}>
+              {!repeating && <CalendarPlus className="size-4" aria-hidden="true" />}
+              Reproduire 4 semaines
+            </Button>
           </div>
         )}
       </div>
@@ -416,30 +411,30 @@ function InstanceBlock({
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="flex flex-1 items-center gap-1.5 text-left font-medium capitalize text-slate-500 hover:text-slate-700 transition dark:text-slate-400 dark:hover:text-slate-200"
+            className="flex min-h-11 flex-1 items-center gap-1.5 text-left font-medium capitalize text-ardoise-pale transition hover:text-ardoise dark:text-slate-400 dark:hover:text-slate-200"
             aria-expanded={expanded}
           >
             {expanded ? (
-              <ChevronDown className="size-3.5 shrink-0" />
+              <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
             ) : (
-              <ChevronRight className="size-3.5 shrink-0" />
+              <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
             )}
             <span>{dateLabel}</span>
             {!expanded && totalToShow > 0 && (
-              <span className="ml-1 text-xs font-normal text-slate-400 normal-case dark:text-slate-500">
+              <span className="ml-1 text-sm font-normal normal-case text-ardoise-pale dark:text-slate-400">
                 · {totalToShow} passager{totalToShow > 1 ? "s" : ""}
               </span>
             )}
           </button>
         ) : (
           <span className="flex items-center gap-1.5 font-medium capitalize">
-            <Calendar className="size-3.5 text-slate-400 dark:text-slate-500" />
+            <Calendar className="size-4 text-ardoise-pale dark:text-slate-400" aria-hidden="true" />
             {dateLabel}
           </span>
         )}
         <div className="flex items-center gap-2">
           {!isPast && enAttente > 0 && (
-            <Badge tone="attente" className="text-xs">
+            <Badge tone="attente">
               {enAttente} à traiter
             </Badge>
           )}
@@ -519,7 +514,7 @@ function InstanceBlock({
           )}
 
           {allDisplayed.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">Aucune demande pour cette date.</p>
+            <p className="mt-2 text-sm text-ardoise-pale dark:text-slate-400">Aucune demande pour cette date.</p>
           ) : (
             <ul className="mt-2 space-y-2">
               {allDisplayed.map((r) => (
@@ -542,7 +537,7 @@ function InstanceBlock({
                 return (
                   <li
                     key={r.id}
-                    className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500 dark:text-slate-400"
+                    className="flex flex-wrap items-center gap-x-2 text-sm text-ardoise-pale dark:text-slate-400"
                   >
                     <span className="line-through">{r.passager?.prenom ?? "Un passager"}</span>
                     <span>
@@ -550,9 +545,9 @@ function InstanceBlock({
                     </span>
                     <Link
                       href={`/messages/${r.id}`}
-                      className="inline-flex items-center gap-1 text-slate-600 underline-offset-2 hover:underline dark:text-slate-300"
+                      className="inline-flex min-h-11 items-center gap-1 font-medium text-ardoise-doux underline underline-offset-2 dark:text-slate-300"
                     >
-                      <MessageCircle className="size-3" />
+                      <MessageCircle className="size-4" aria-hidden="true" />
                       Message
                     </Link>
                   </li>
@@ -663,7 +658,7 @@ function ReservationRow({
   if (!passager) return null;
 
   return (
-    <li className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
+    <li className="rounded-bouton border border-creme-200 p-3 text-sm dark:border-slate-700">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex items-start gap-2">
           <Avatar
@@ -675,7 +670,7 @@ function ReservationRow({
           />
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-medium">
+              <span className="font-semibold text-ardoise dark:text-slate-100">
                 {passager.prenom} {passager.nom}
               </span>
               {passagerRating && passagerRating.count > 0 && (
@@ -686,11 +681,11 @@ function ReservationRow({
                 />
               )}
             </div>
-            <div className="mt-0.5 text-xs text-slate-500 flex items-center gap-1">
-              <MapPin className="size-3" />
+            <div className="mt-0.5 flex items-center gap-1.5 text-sm text-ardoise-pale dark:text-slate-400">
+              <MapPin className="size-4" aria-hidden="true" />
               <span className="truncate">{reservation.pickup_adresse}</span>
             </div>
-            <div className="mt-1 text-xs text-slate-500">
+            <div className="mt-1 text-sm text-ardoise-pale dark:text-slate-400">
               {reservation.sens === "aller" ? "Aller" : "Retour"}
             </div>
           </div>
@@ -705,28 +700,18 @@ function ReservationRow({
             onRefuse={() => update("refused", "refuse")}
           />
         ) : reservation.statut === "completed" ? (
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-            Terminée
-          </span>
+          <Badge tone="complet">Terminée</Badge>
         ) : (
           <div className="flex items-center gap-1.5">
-            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
-              Acceptée
-            </span>
+            <StatusBadge statut="accepted" />
             {!isPast && (
-              <button
-                type="button"
+              <IconButton
+                aria-label="Remettre en attente"
+                title="Remettre en attente"
                 onClick={revertToPending}
                 disabled={loading !== null}
-                title="Remettre en attente"
-                className="inline-flex size-6 items-center justify-center rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-50 transition dark:text-slate-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
-              >
-                {loading === "revert" ? (
-                  <span className="text-[10px]">…</span>
-                ) : (
-                  <Clock className="size-3.5" />
-                )}
-              </button>
+                icon={<Clock className="size-5" />}
+              />
             )}
           </div>
         )}
@@ -738,27 +723,27 @@ function ReservationRow({
             <>
               <a
                 href={`tel:${passager.telephone}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
+                className={buttonVariants({ variant: "secondaire", size: "sm" })}
               >
-                <Phone className="size-3" />
+                <Phone className="size-4" aria-hidden="true" />
                 {passager.telephone}
               </a>
               <a
                 href={`sms:${passager.telephone}?body=${encodeURIComponent(
                   `Bonjour ${passager.prenom}, c'est ${myPrenom} pour notre covoiturage ICC Metz 🚗`,
                 )}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
+                className={buttonVariants({ variant: "secondaire", size: "sm" })}
               >
-                <MessageSquareText className="size-3" />
+                <MessageSquareText className="size-4" aria-hidden="true" />
                 SMS
               </a>
             </>
           )}
           <Link
             href={`/messages/${reservation.id}`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs hover:bg-slate-50 transition dark:border-slate-700 dark:hover:bg-slate-800"
+            className={buttonVariants({ variant: "secondaire", size: "sm" })}
           >
-            <MessageCircle className="size-3" />
+            <MessageCircle className="size-4" aria-hidden="true" />
             Discuter
           </Link>
           <NavLink address={reservation.pickup_adresse} />
@@ -769,24 +754,27 @@ function ReservationRow({
           />
           {isPast && (
             <>
-              <button
-                type="button"
+              <Button
+                variant="secondaire"
+                size="sm"
                 onClick={() => markFinal("completed")}
                 disabled={loading !== null}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 transition dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
+                loading={loading === "completed"}
               >
-                {loading === "completed" ? "..." : <Check className="size-3" />}
+                {loading !== "completed" && <Check className="size-4" aria-hidden="true" />}
                 Effectué
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondaire"
+                size="sm"
                 onClick={() => markFinal("no_show")}
                 disabled={loading !== null}
-                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs text-red-700 hover:bg-red-100 disabled:opacity-50 transition dark:border-red-800 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-900/40"
+                loading={loading === "no_show"}
+                className="text-erreur-texte dark:text-red-400"
               >
-                {loading === "no_show" ? "..." : <X className="size-3" />}
+                {loading !== "no_show" && <X className="size-4" aria-hidden="true" />}
                 Pas venu
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -795,24 +783,16 @@ function ReservationRow({
       {reservation.statut === "completed" && (
         <div className="mt-3 border-t border-slate-100 pt-2 dark:border-slate-800 flex flex-wrap gap-2">
           {!rated && (
-            <button
-              type="button"
-              onClick={() => setShowRateModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs text-amber-800 hover:bg-amber-100 transition dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/40"
-            >
-              <Star className="size-3" />
+            <Button variant="secondaire" size="sm" onClick={() => setShowRateModal(true)}>
+              <Star className="size-4" aria-hidden="true" />
               Noter ce passager
-            </button>
+            </Button>
           )}
           {passager && (
-            <button
-              type="button"
-              onClick={() => setShowThanksModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800 hover:bg-emerald-100 transition dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/40"
-            >
-              <Heart className="size-3" />
+            <Button variant="secondaire" size="sm" onClick={() => setShowThanksModal(true)}>
+              <Heart className="size-4" aria-hidden="true" />
               Remercier
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -875,14 +855,10 @@ function NavLink({ address }: { address: string }) {
   }
 
   return (
-    <button
-      type="button"
-      onClick={open}
-      className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs text-white hover:bg-slate-800 transition"
-    >
-      <Navigation className="size-3" />
+    <Button variant="secondaire" size="sm" onClick={open}>
+      <Navigation className="size-4" aria-hidden="true" />
       Itinéraire
-    </button>
+    </Button>
   );
 }
 

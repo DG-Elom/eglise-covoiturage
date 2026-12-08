@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { Flag, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { buttonVariants } from "@/components/ui";
+import { cn } from "@/lib/utils";
 
 const MOTIFS = [
   "Comportement inapproprié",
@@ -66,9 +68,12 @@ export function ReportButton({ reservationId, cibleId, cibleNom }: Props) {
       <button
         type="button"
         onClick={open}
-        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-500 hover:border-red-200 hover:text-red-700 hover:bg-red-50 transition dark:border-slate-700 dark:hover:border-red-800 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+        className={cn(
+          buttonVariants({ variant: "fantome", size: "sm" }),
+          "text-ardoise-pale hover:bg-erreur-fond hover:text-erreur-texte dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-300",
+        )}
       >
-        <Flag className="size-3" />
+        <Flag className="size-4" aria-hidden="true" />
         Signaler
       </button>
 
