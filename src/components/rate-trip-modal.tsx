@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Star, Loader2, X } from "lucide-react";
+import { Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/avatar";
+import { Button, IconButton, Textarea } from "@/components/ui";
 
 type Props = {
   reservationId: string;
@@ -68,10 +69,15 @@ export function RateTripModal({
     <div
       ref={backdropRef}
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-sm rounded-2xl bg-white shadow-xl dark:bg-slate-900 dark:text-slate-100">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Note ton trajet avec ${otherPrenom}`}
+        className="w-full max-w-sm rounded-carte bg-white text-ardoise shadow-flottante dark:bg-slate-900 dark:text-slate-100"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-creme-200 px-5 py-4 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <Avatar
               photoUrl={otherAvatarUrl}
@@ -79,22 +85,18 @@ export function RateTripModal({
               nom={otherName.replace(otherPrenom, "").trim()}
               size="md"
             />
-            <div>
-              <p className="text-sm font-medium">Note ton trajet avec</p>
-              <p className="font-semibold">{otherPrenom}</p>
-            </div>
+            <h2>
+              <span className="block text-sm font-medium text-ardoise-pale dark:text-slate-400">
+                Note ton trajet avec
+              </span>
+              <span className="block text-lg font-bold text-ardoise dark:text-slate-100">{otherPrenom}</span>
+            </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 transition dark:text-slate-500 dark:hover:bg-slate-800"
-          >
-            <X className="size-4" />
-          </button>
+          <IconButton aria-label="Fermer" onClick={onClose} icon={<X className="size-5" />} />
         </div>
 
         <div className="space-y-4 px-5 py-4">
-          <div className="flex justify-center gap-2">
+          <div role="group" aria-label="Note sur 5" className="flex justify-center gap-1">
             {([1, 2, 3, 4, 5] as const).map((n) => (
               <button
                 key={n}
@@ -102,14 +104,16 @@ export function RateTripModal({
                 onClick={() => setStars(n)}
                 onMouseEnter={() => setHovered(n)}
                 onMouseLeave={() => setHovered(0)}
-                className="transition-transform hover:scale-110"
+                className="inline-flex size-11 items-center justify-center rounded-full transition-transform motion-safe:hover:scale-110"
                 aria-label={`${n} étoile${n > 1 ? "s" : ""}`}
+                aria-pressed={stars === n}
               >
                 <Star
+                  aria-hidden="true"
                   className={`size-8 ${
                     n <= displayStars
-                      ? "fill-amber-400 text-amber-400"
-                      : "fill-transparent text-slate-300 dark:text-slate-600"
+                      ? "fill-or text-or-600"
+                      : "fill-transparent text-ardoise-pale dark:text-slate-400"
                   }`}
                 />
               </button>
@@ -117,40 +121,27 @@ export function RateTripModal({
           </div>
 
           <div>
-            <textarea
+            <Textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               rows={3}
               maxLength={500}
+              aria-label={`Un mot pour ${otherPrenom} (facultatif)`}
               placeholder={`Un mot pour ${otherPrenom} ?`}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-slate-400 focus:outline-none resize-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-500"
             />
-            <div className="mt-1 text-right text-[10px] text-slate-400">
+            <p className="mt-1 text-right text-sm text-ardoise-pale dark:text-slate-400">
               {comment.length}/500
-            </div>
+            </p>
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-xs text-slate-500 underline-offset-2 hover:underline dark:text-slate-400"
-            >
+            <Button variant="fantome" size="sm" onClick={onClose}>
               Plus tard
-            </button>
-            <button
-              type="button"
-              onClick={submit}
-              disabled={loading || stars === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50 transition"
-            >
-              {loading ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Star className="size-3.5" />
-              )}
+            </Button>
+            <Button onClick={submit} disabled={stars === 0} loading={loading}>
+              {!loading && <Star className="size-4" aria-hidden="true" />}
               Envoyer
-            </button>
+            </Button>
           </div>
         </div>
       </div>
