@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MapPin, Square, Loader2 } from "lucide-react";
+import { MapPin, Square } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { shouldUpsert } from "@/lib/track-throttle";
+import { Button } from "@/components/ui";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 const TRACK_THROTTLE_MS = 10_000;
@@ -105,27 +106,23 @@ export function ConducteurTracking({
 
   if (active) {
     return (
-      <button
-        type="button"
+      <Button
+        variant="secondaire"
+        size="sm"
         onClick={stop}
-        className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs text-red-700 hover:bg-red-100 transition dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+        className="text-erreur-texte dark:text-red-400"
       >
-        <span className="size-2 rounded-full bg-red-500 animate-pulse" />
-        <Square className="size-3" />
+        <span aria-hidden="true" className="size-2 rounded-full bg-erreur motion-safe:animate-pulse" />
+        <Square className="size-4" aria-hidden="true" />
         Arrêter le partage
-      </button>
+      </Button>
     );
   }
 
   return (
-    <button
-      type="button"
-      onClick={start}
-      disabled={starting}
-      className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50 transition"
-    >
-      {starting ? <Loader2 className="size-3 animate-spin" /> : <MapPin className="size-3" />}
+    <Button size="sm" onClick={start} loading={starting}>
+      {!starting && <MapPin className="size-4" aria-hidden="true" />}
       Démarrer le trajet
-    </button>
+    </Button>
   );
 }
