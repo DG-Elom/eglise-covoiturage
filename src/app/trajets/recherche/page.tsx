@@ -13,11 +13,12 @@ export default async function RecherchePage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  // Présélection depuis l'accueil : /trajets/recherche?culte=<id>&date=<YYYY-MM-DD>.
+  // Présélection depuis l'accueil : /trajets/recherche?culte=<id>&date=<YYYY-MM-DD>&sens=<aller|retour>.
   const sp = await searchParams;
   const initialCulteId = typeof sp.culte === "string" ? sp.culte : undefined;
   const initialDate =
     typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : undefined;
+  const initialSens = sp.sens === "aller" || sp.sens === "retour" ? sp.sens : undefined;
 
   const supabase = await createClient();
   const {
@@ -110,6 +111,7 @@ export default async function RecherchePage({
           recentAddresses={recentAddresses}
           initialCulteId={initialCulteId}
           initialDate={initialDate}
+          initialSens={initialSens}
         />
       </main>
       <BottomNav

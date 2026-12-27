@@ -24,9 +24,10 @@ import {
   type DemandeProcheRow,
 } from "./demandes-proches-section";
 import { TopConducteurs } from "@/components/top-conducteurs";
-import { chargerIdentites, chargerProfilsAffiches, fusionnerProfil } from "@/lib/profils-publics";
-import { distanceDepuisDepartsKm, type DepartConducteur } from "@/lib/demande-distance";
-import { extractCoords } from "@/app/api/admin/map-data/_logic";
+import { chargerProfilsAffiches } from "@/lib/profils-publics";
+import { chargerDemandesOuvertes } from "@/lib/demandes-ouvertes";
+import { lirePoint } from "@/lib/geo-point";
+import { placesRestantes, type Offre } from "@/lib/placement";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -62,12 +63,13 @@ export default async function DashboardPage() {
   }
 
   let mesTrajets: ConducteurTrajet[] = [];
+  let mesOffres: Offre[] = [];
   if (peutConduire) {
     const { data } = await supabase
       .from("trajets")
       .select(
         `
-        id, depart_adresse, sens, places_total, rayon_detour_km, heure_depart,
+        id, depart_adresse, depart_position, culte_id, sens, places_total, rayon_detour_km, heure_depart,
         cultes (libelle, jour_semaine, jours_semaine, date_debut, date_fin, heure),
         trajets_instances (
           id, date, annule_par_conducteur,
@@ -86,6 +88,8 @@ export default async function DashboardPage() {
       "passager"
     > & { passager_id: string };
     type TrajetBrut = Omit<ConducteurTrajet, "trajets_instances"> & {
+      culte_id: string;
+      depart_position: unknown;
       trajets_instances: Array<
         Omit<ConducteurTrajet["trajets_instances"][number], "reservations"> & {
           reservations: ResaBrute[];
@@ -100,6 +104,22 @@ export default async function DashboardPage() {
       bruts.flatMap((t) =>
         (t.trajets_instances ?? []).flatMap((i) => (i.reservations ?? []).map((r) => r.passager_id)),
       ),
+    );
+    // Mes places libres par date, pour les demandes des fidèles sans trajet.
+    // Une date annulée ou passée n'offre plus rien.
+    mesOffres = bruts.flatMap((t) =>
+      (t.trajets_instances ?? [])
+        .filter((i) => !i.annule_par_conducteur && i.date >= today)
+        .map((i) => ({
+          trajet_instance_id: i.id,
+          conducteur_id: user.id,
+          culte_id: t.culte_id,
+          date: i.date,
+          sens: t.sens,
+          heure_depart: t.heure_depart,
+          places_restantes: placesRestantes(t.places_total, i.reservations ?? []),
+          position: lirePoint(t.depart_position),
+        })),
     );
     mesTrajets = bruts.map((t) => ({
       ...t,
@@ -197,69 +217,16 @@ export default async function DashboardPage() {
          culte:cultes (libelle, heure)`,
       )
       .eq("passager_id", user.id)
+      .neq("statut", "annulee")
       .gte("date", today)
       .order("date", { ascending: true });
     mesDemandes = (data ?? []) as unknown as DemandePassagerRow[];
   }
 
-  let demandesProches: DemandeProcheRow[] = [];
-  if (peutConduire) {
-    const [{ data }, { data: departsData }] = await Promise.all([
-      supabase
-        .from("demandes_passager")
-        .select(
-          `id, date, sens, pickup_adresse, pickup_position, notes, created_at, passager_id,
-           culte:cultes (id, libelle, heure)`,
-        )
-        .eq("statut", "active")
-        .gte("date", today)
-        .neq("passager_id", user.id)
-        .order("date", { ascending: true }),
-      supabase
-        .from("trajets")
-        .select("culte_id, sens, depart_position")
-        .eq("conducteur_id", user.id)
-        .eq("actif", true),
-    ]);
-    const departs: DepartConducteur[] = (
-      (departsData ?? []) as unknown as {
-        culte_id: string;
-        sens: DepartConducteur["sens"];
-        depart_position: unknown;
-      }[]
-    ).map((t) => ({
-      culte_id: t.culte_id,
-      sens: t.sens,
-      position: extractCoords(t.depart_position),
-    }));
-    const demandesBrutes = (data ?? []) as unknown as (Omit<
-      DemandeProcheRow,
-      "distance" | "passager"
-    > & {
-      pickup_position: unknown;
-      passager_id: string;
-    })[];
-    // Demandes ouvertes : aucun lien, identité publique seulement.
-    const identitesDemandeurs = await chargerIdentites(
-      supabase,
-      demandesBrutes.map((d) => d.passager_id),
-    );
-    demandesProches = demandesBrutes.map(({ pickup_position, passager_id, ...d }) => ({
-      ...d,
-      passager: (() => {
-        const p = fusionnerProfil(passager_id, identitesDemandeurs);
-        return p ? { id: p.id, prenom: p.prenom, nom: p.nom, photo_url: p.photo_url } : null;
-      })(),
-      distance: distanceDepuisDepartsKm(
-        {
-          position: extractCoords(pickup_position),
-          culte_id: d.culte?.id ?? null,
-          sens: d.sens,
-        },
-        departs,
-      ),
-    }));
-  }
+  const demandesProches: DemandeProcheRow[] = peutConduire
+    ? await chargerDemandesOuvertes(supabase, user.id, mesOffres)
+    : [];
+  const nbPrenables = demandesProches.filter((d) => d.possibilite.type === "place").length;
 
   let mesReservations: PassagerReservation[] = [];
   let alreadyRatedIds: string[] = [];
@@ -404,6 +371,26 @@ export default async function DashboardPage() {
 
         <RemerciementsSection personnesAmenees={personnesAmenees} mercis={mercis} userId={user.id} />
 
+        {peutConduire && demandesProches.length > 0 && (
+          // Cible des alertes push et e-mail : /dashboard#demandes.
+          <section id="demandes" aria-labelledby="titre-demandes-proches" className="scroll-mt-20">
+            <h2
+              id="titre-demandes-proches"
+              className="flex items-center gap-2 text-xl font-bold text-ardoise dark:text-slate-100"
+            >
+              <Hand className="size-5 text-corail-texte dark:text-orange-300" aria-hidden="true" />
+              Fidèles qui cherchent un trajet
+              <Badge tone="attente">{demandesProches.length}</Badge>
+            </h2>
+            <p className="mt-0.5 text-base text-ardoise-pale dark:text-slate-400">
+              {nbPrenables > 0
+                ? `Tu as de la place pour ${nbPrenables === 1 ? "l'un d'eux" : `${nbPrenables} d'entre eux`} : choisis qui tu emmènes.`
+                : "Tu viens en voiture ? Une place proposée peut les amener au culte."}
+            </p>
+            <DemandesProchesSection demandes={demandesProches} />
+          </section>
+        )}
+
         <section aria-labelledby="titre-mes-trajets" className="space-y-6">
           <SectionTitle>
             <span id="titre-mes-trajets">Mes trajets à venir</span>
@@ -487,20 +474,6 @@ export default async function DashboardPage() {
             </div>
           )}
         </section>
-
-        {peutConduire && demandesProches.length > 0 && (
-          <section aria-labelledby="titre-demandes-proches">
-            <h2
-              id="titre-demandes-proches"
-              className="flex items-center gap-2 text-xl font-bold text-ardoise dark:text-slate-100"
-            >
-              <Hand className="size-5 text-corail-texte dark:text-orange-300" aria-hidden="true" />
-              Fidèles qui cherchent un trajet
-              <Badge tone="attente">{demandesProches.length}</Badge>
-            </h2>
-            <DemandesProchesSection demandes={demandesProches} />
-          </section>
-        )}
 
         <TopConducteurs />
 

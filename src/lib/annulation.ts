@@ -129,7 +129,7 @@ export function parseInstanceIds(
   return { ok: true, value: [...new Set(input as string[])] };
 }
 
-/** Codes d'erreur SQL des RPC v51 → statut HTTP. */
+/** Codes d'erreur SQL des RPC v51 et v55 → statut HTTP. */
 export function statutHttpErreurRpc(message: string | undefined): {
   code: string;
   status: number;
@@ -144,6 +144,13 @@ export function statutHttpErreurRpc(message: string | undefined): {
     ["motif_invalide", 400],
     ["detail_trop_long", 400],
     ["heure_invalide", 400],
+    ["demande_indisponible", 409],
+    ["trajet_annule", 409],
+    ["trajet_incompatible", 409],
+    ["deja_place", 409],
+    ["deja_propose", 409],
+    ["instance_full", 409],
+    ["own_trip", 409],
   ];
   for (const [code, status] of codes) {
     if (m.includes(code)) return { code, status };

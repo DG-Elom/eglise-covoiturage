@@ -60,25 +60,26 @@ async function fetchNotifPrefs(admin: ReturnType<typeof serviceClient>, userId: 
   return data as NotifPrefsRow;
 }
 
-export async function sendPushTo(userId: string, kind: NotifKind, payload: PushPayload): Promise<void> {
-  if (!configureVapid()) return;
+/** Envoie à tous les appareils du membre ; rend le nombre d'appareils servis. */
+export async function sendPushTo(userId: string, kind: NotifKind, payload: PushPayload): Promise<number> {
+  if (!configureVapid()) return 0;
   const admin = serviceClient();
-  if (!admin) return;
+  if (!admin) return 0;
 
   const prefs = await fetchNotifPrefs(admin, userId);
-  if (!shouldSendPush(prefs, kind)) return;
+  if (!shouldSendPush(prefs, kind)) return 0;
 
   const { data, error } = await admin
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth")
     .eq("user_id", userId);
 
-  if (error || !data || data.length === 0) return;
+  if (error || !data || data.length === 0) return 0;
 
   const subs = data as SubRow[];
   const json = JSON.stringify(payload);
 
-  await Promise.all(
+  const servis = await Promise.all(
     subs.map(async (sub) => {
       const subscription: WebPushSubscription = {
         endpoint: sub.endpoint,
@@ -86,6 +87,7 @@ export async function sendPushTo(userId: string, kind: NotifKind, payload: PushP
       };
       try {
         await webpush.sendNotification(subscription, json);
+        return true;
       } catch (err: unknown) {
         const status =
           typeof err === "object" && err !== null && "statusCode" in err
@@ -96,7 +98,9 @@ export async function sendPushTo(userId: string, kind: NotifKind, payload: PushP
         } else {
           console.warn("[push] sendNotification failed", status, err);
         }
+        return false;
       }
     }),
   );
+  return servis.filter(Boolean).length;
 }

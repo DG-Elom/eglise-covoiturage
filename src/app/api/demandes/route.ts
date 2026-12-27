@@ -1,17 +1,20 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { prevenirConducteurs } from "@/lib/demandes-notify";
+import { createRateLimiter } from "@/lib/rate-limit";
+import { parseDemande } from "./_logic";
 
-type Body = {
-  culte_id?: string;
-  date?: string;
-  sens?: "aller" | "retour";
-  pickup_adresse?: string;
-  pickup_lat?: number;
-  pickup_lng?: number;
-  notes?: string;
-};
+// Laisse aux alertes le temps de partir après la réponse (after).
+export const maxDuration = 60;
 
-export async function POST(req: Request) {
+const limiter = createRateLimiter({ max: 20, windowMs: 60 * 60 * 1000 });
+
+/**
+ * Un passager sans place publie sa demande. Une seule demande active par
+ * culte + date + sens (v55) : la republier met à jour l'adresse et la note,
+ * sans prévenir les conducteurs une seconde fois.
+ */
+export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -20,137 +23,66 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as Body;
-  const {
-    culte_id,
-    date,
-    sens,
-    pickup_adresse,
-    pickup_lat,
-    pickup_lng,
-    notes,
-  } = body;
+  const corps = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const parsed = parseDemande(corps ?? {});
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+  if (!limiter(user.id)) {
+    return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  }
+  const { culte_id, date, sens, pickup_adresse, pickup_lat, pickup_lng, notes } = parsed.value;
 
-  if (
-    !culte_id ||
-    !date ||
-    !sens ||
-    !pickup_adresse ||
-    typeof pickup_lat !== "number" ||
-    typeof pickup_lng !== "number"
-  ) {
-    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  const { data: dejaPlace } = await supabase
+    .from("reservations")
+    .select("id, trajets_instances!inner ( date, trajets!inner ( culte_id ) )")
+    .eq("passager_id", user.id)
+    .eq("sens", sens)
+    .eq("statut", "accepted")
+    .eq("trajets_instances.date", date)
+    .eq("trajets_instances.trajets.culte_id", culte_id)
+    .limit(1);
+  if (dejaPlace && dejaPlace.length > 0) {
+    return NextResponse.json({ error: "deja_une_place" }, { status: 409 });
   }
 
+  const contenu = {
+    pickup_adresse,
+    pickup_position: `POINT(${pickup_lng} ${pickup_lat})`,
+    notes,
+  };
   const { data, error } = await supabase
     .from("demandes_passager")
-    .insert({
-      passager_id: user.id,
-      culte_id,
-      date,
-      sens,
-      pickup_adresse,
-      pickup_position: `POINT(${pickup_lng} ${pickup_lat})`,
-      notes: notes ?? null,
-    })
+    .insert({ passager_id: user.id, culte_id, date, sens, ...contenu })
     .select("id")
     .single();
 
+  if (error?.code === "23505") {
+    const { data: existante, error: majErr } = await supabase
+      .from("demandes_passager")
+      .update(contenu)
+      .eq("passager_id", user.id)
+      .eq("culte_id", culte_id)
+      .eq("date", date)
+      .eq("sens", sens)
+      .eq("statut", "active")
+      .select("id")
+      .maybeSingle();
+    if (majErr || !existante) {
+      return NextResponse.json({ error: "update_failed" }, { status: 500 });
+    }
+    return NextResponse.json({ id: existante.id, dejaPubliee: true });
+  }
   if (error || !data) {
-    return NextResponse.json(
-      { error: error?.message ?? "insert_failed" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: error?.message ?? "insert_failed" }, { status: 500 });
   }
 
-  // Fire-and-forget notification aux conducteurs proches
-  void notifyConducteurs(data.id).catch((e) =>
-    console.warn("[demandes] notify failed", e),
-  );
-
-  return NextResponse.json({ id: data.id });
-}
-
-async function notifyConducteurs(demandeId: string) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return;
-
-  const { createClient: createAdmin } = await import("@supabase/supabase-js");
-  const admin = createAdmin(url, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
-  const { data: demande } = await admin
-    .from("demandes_passager")
-    .select(
-      `id, culte_id, date, sens, pickup_adresse,
-       culte:cultes (libelle, heure),
-       passager:profiles!demandes_passager_passager_id_fkey (prenom, nom)`,
-    )
-    .eq("id", demandeId)
-    .single();
-  if (!demande) return;
-
-  const culte = Array.isArray(demande.culte) ? demande.culte[0] : demande.culte;
-  const passager = Array.isArray(demande.passager)
-    ? demande.passager[0]
-    : demande.passager;
-  if (!culte || !passager) return;
-
-  // Ne notifier que les conducteurs avec un trajet actif non plein pour ce culte+date+sens.
-  // Limite connue : pas de filtrage géographique (rayon_detour_km non vérifié ici).
-  const { filterConducteursByTrajetActif } = await import("./_notify-logic");
-  const { data: trajetsActifs } = await admin
-    .from("trajets_instances")
-    .select(
-      `trajets!inner ( conducteur_id, culte_id, actif, sens, places_total ),
-       reservations ( statut )`,
-    )
-    .eq("date", demande.date)
-    .eq("trajets.culte_id", demande.culte_id)
-    .eq("trajets.actif", true)
-    .in("trajets.sens", [demande.sens, "aller_retour"]);
-
-  type TrajetInstanceRow = {
-    trajets: {
-      conducteur_id: string;
-      culte_id: string;
-      actif: boolean;
-      sens: string;
-      places_total: number;
-    };
-    reservations: Array<{ statut: string }>;
-  };
-
-  const trajetsAvecPlaces = ((trajetsActifs ?? []) as unknown as TrajetInstanceRow[]).map(
-    (ti) => {
-      const occupees = ti.reservations.filter(
-        (r) => r.statut === "accepted" || r.statut === "pending",
-      ).length;
-      return {
-        conducteur_id: ti.trajets.conducteur_id,
-        culte_id: ti.trajets.culte_id,
-        places_restantes: Math.max(0, ti.trajets.places_total - occupees),
-      };
-    },
-  );
-
-  const conducteurIds = filterConducteursByTrajetActif(trajetsAvecPlaces, demande.culte_id);
-  if (conducteurIds.length === 0) return;
-
-  const dateFr = new Date(`${demande.date}T12:00:00`).toLocaleDateString(
-    "fr-FR",
-    { weekday: "long", day: "numeric", month: "long" },
-  );
-  const sens = demande.sens === "aller" ? "aller" : "retour";
-  const title = `Nouvelle demande de trajet`;
-  const body = `${passager.prenom} cherche un ${sens} pour ${culte.libelle} (${dateFr}) depuis ${demande.pickup_adresse}.`;
-
-  const { sendPushTo } = await import("@/lib/push");
-  await Promise.all(
-    conducteurIds.map((id) =>
-      sendPushTo(id, "new_request", { title, body, url: "/dashboard" }).catch(() => {}),
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? req.nextUrl.origin;
+  after(() =>
+    prevenirConducteurs([data.id], { appUrl, prevenirAdmins: true }).catch((e) =>
+      console.error("[demandes] alertes", e),
     ),
   );
+
+  return NextResponse.json({ id: data.id, dejaPubliee: false });
 }

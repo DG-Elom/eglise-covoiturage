@@ -182,7 +182,7 @@ describe("Mes demandes publiées : cibles tactiles et confirmation", () => {
     expect(container.innerHTML).not.toContain("text-[10px]");
   });
 
-  it("donne 44 px au lien « Réserver » du conducteur le plus proche", async () => {
+  it("donne 44 px au lien « Réserver » d'une place libre", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -191,9 +191,10 @@ describe("Mes demandes publiées : cibles tactiles et confirmation", () => {
           suggestions: [
             {
               trajet_id: "t1",
-              distance_km: 1.2,
+              detour_km: 1.2,
               depart_adresse: "x",
-              conducteur: { prenom: "Paul", nom: "M." },
+              places_restantes: 2,
+              conducteur_prenom: "Paul",
               culte_id: "c1",
               date: "2026-12-13",
               demande_sens: "aller",
@@ -206,5 +207,12 @@ describe("Mes demandes publiées : cibles tactiles et confirmation", () => {
     const reserver = await screen.findByRole("link", { name: /Réserver/ });
     expect(cible44(reserver)).toBe(true);
     expect(reserver.getAttribute("href")).toBe("/trajets/recherche?culte=c1&date=2026-12-13&sens=aller");
+    expect(screen.getByText(/Une place est libre avec/).textContent).toContain("Paul · à 1,2 km de son trajet");
+  });
+
+  it("dit au passager où en est sa demande quand aucune place n'est libre", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ suggestions: [] }) })));
+    render(<MesDemandesSection demandes={[demande]} />);
+    expect(await screen.findByText(/Pas encore de place ce jour-là/)).toBeTruthy();
   });
 });

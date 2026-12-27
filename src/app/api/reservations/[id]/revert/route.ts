@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sendPushTo } from "@/lib/push";
 import { validateRevert } from "./_logic";
@@ -59,11 +59,13 @@ export async function POST(
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3201";
 
-  void sendPushTo(resa.passager_id, "decision", {
-    title: "Réservation remise en attente",
-    body: "Le conducteur a remis ta demande en attente. Tu seras notifié(e) de sa décision.",
-    url: `${appUrl}/trajets/recherche`,
-  }).catch((e) => console.warn("[revert] push failed", e));
+  after(() =>
+    sendPushTo(resa.passager_id, "decision", {
+      title: "Réservation remise en attente",
+      body: "Le conducteur a remis ta demande en attente. Tu seras notifié(e) de sa décision.",
+      url: `${appUrl}/trajets/recherche`,
+    }).catch((e) => console.warn("[revert] push failed", e)),
+  );
 
   return NextResponse.json({ ok: true });
 }
