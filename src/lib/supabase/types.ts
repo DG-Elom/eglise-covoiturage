@@ -376,6 +376,32 @@ export type Database = {
         >;
         Relationships: [];
       };
+      demandes_notifications: {
+        Row: {
+          demande_id: string;
+          conducteur_id: string;
+          place_libre: boolean;
+          nb_envois: number;
+          premier_envoi_le: string;
+          dernier_envoi_le: string;
+          push_le: string | null;
+          email_le: string | null;
+        };
+        Insert: {
+          demande_id: string;
+          conducteur_id: string;
+          place_libre: boolean;
+          nb_envois?: number;
+          premier_envoi_le?: string;
+          dernier_envoi_le?: string;
+          push_le?: string | null;
+          email_le?: string | null;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["demandes_notifications"]["Insert"]
+        >;
+        Relationships: [];
+      };
       subscriptions: {
         Row: {
           id: string;
@@ -690,6 +716,14 @@ export type Database = {
       annuler_trajet_conducteur: {
         Args: { p_trajet_id: string; p_motif: string; p_detail?: string | null };
         Returns: { reservation_id: string; destinataire_id: string }[];
+      };
+      placer_passager: {
+        Args: { p_demande_id: string; p_trajet_instance_id: string };
+        Returns: {
+          reservation_id: string;
+          nouveau_statut: "accepted" | "pending";
+          conducteurs_liberes: string[];
+        }[];
       };
       modifier_horaire_trajet: {
         Args: { p_trajet_id: string; p_heure: string };

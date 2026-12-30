@@ -1,14 +1,19 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid, parseInstanceIds, parseMotif, statutHttpErreurRpc } from "@/lib/annulation";
 import { notifierAutrePartie } from "@/lib/annulation-notify";
+import { alerterDemandesRouvertes } from "@/lib/demandes-notify";
+
+export const maxDuration = 60;
 
 /**
  * Le conducteur annule des dates de son trajet (instanceIds) ou tout le trajet
  * (instanceIds absent : dates futures annulées + trajet désactivé). Motif
  * obligatoire. Les RPC v51 vérifient la propriété, annulent atomiquement,
  * enregistrent le motif et déposent un message in-app à chaque passager ;
- * on envoie ensuite e-mail + push aux passagers concernés.
+ * on envoie ensuite e-mail + push aux passagers concernés. Ceux qui avaient
+ * publié une demande cherchent de nouveau (v55) : les autres conducteurs sont
+ * prévenus.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -84,6 +89,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     console.warn("[trajets/cancel] notification", e);
     return null;
   });
+
+  after(() =>
+    alerterDemandesRouvertes(ids, { appUrl }).catch((e) =>
+      console.error("[trajets/cancel] demandes rouvertes", e),
+    ),
+  );
 
   return NextResponse.json({ ok: true, annulees: ids.length, notifies: notif?.envoyes ?? 0 });
 }

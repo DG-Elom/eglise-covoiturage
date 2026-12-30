@@ -11,9 +11,10 @@ import { cn } from "@/lib/utils";
 
 type DriverSuggestion = {
   trajet_id: string;
-  distance_km: number;
-  depart_adresse: string;
-  conducteur: { prenom: string; nom: string } | null;
+  /** Détour du conducteur jusqu'au point de départ ; null si son tracé manque. */
+  detour_km: number | null;
+  places_restantes: number;
+  conducteur_prenom: string;
   culte_id: string;
   date: string;
   demande_sens: "aller" | "retour";
@@ -156,7 +157,7 @@ function DemandeItem({ demande }: { demande: DemandePassagerRow }) {
 }
 
 /**
- * Suggère au passager le conducteur compatible le plus proche pour une demande active.
+ * Signale au passager une place libre pour sa demande encore active.
  * Charge la suggestion à la volée via l'API et propose un lien pour réserver.
  */
 function NearestDriver({ demandeId }: { demandeId: string }) {
@@ -192,19 +193,22 @@ function NearestDriver({ demandeId }: { demandeId: string }) {
     );
   }
 
-  if (!best) return null;
-
-  const nom = best.conducteur
-    ? `${best.conducteur.prenom} ${best.conducteur.nom}`.trim()
-    : "Un conducteur";
+  if (!best) {
+    return (
+      <p className="mt-2 text-sm text-ardoise-pale dark:text-slate-400">
+        Pas encore de place ce jour-là. Tu reçois un message dès qu&apos;un conducteur te choisit.
+      </p>
+    );
+  }
 
   return (
     <div className="mt-2 rounded-bouton border border-emeraude-200 bg-emeraude-50 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/20">
       <div className="flex items-start gap-1.5 text-sm text-emeraude-800 dark:text-emerald-200">
         <Car className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0">
-          Conducteur le plus proche : <span className="font-medium">{nom}</span>{" "}
-          · {formatKmFr(best.distance_km)}
+          Une place est libre avec{" "}
+          <span className="font-medium">{best.conducteur_prenom}</span>
+          {typeof best.detour_km === "number" && ` · à ${formatKmFr(best.detour_km)} de son trajet`}
         </span>
       </div>
       <Link
