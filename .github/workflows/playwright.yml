@@ -2,7 +2,7 @@
 #
 # Pipeline :
 #   1. Lance Supabase local (Docker-in-Docker via supabase-actions/setup-cli)
-#   2. Applique migrations + seed (`supabase db reset`)
+#   2. `supabase start` applique migrations + seed sur la base neuve
 #   3. Build l'app Next.js en pointant sur le local
 #   4. Lance les tests Playwright contre localhost:3201
 #
@@ -53,11 +53,9 @@ jobs:
         with:
           version: 2.95.4
 
+      # Sur un runner neuf, `supabase start` applique déjà les migrations et le seed.
       - name: Start Supabase local
         run: supabase start
-
-      - name: Apply migrations + seed
-        run: supabase db reset
 
       - name: Build Next.js app
         run: npm run build
