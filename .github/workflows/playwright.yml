@@ -42,9 +42,6 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
-
       - name: Setup Supabase CLI
         # Version épinglée = version locale vérifiée (`supabase --version` → 2.95.4).
         # Cette version embarque Mailpit sur le port 54324 utilisé par le test e2e.
@@ -54,9 +51,15 @@ jobs:
           version: 2.95.4
 
       # Sur un runner neuf, `supabase start` applique déjà les migrations et le seed.
-      # Services que ni l'app ni les tests n'utilisent. realtime, storage et mailpit restent.
-      - name: Start Supabase local
-        run: supabase start -x studio,postgres-meta,imgproxy,vector,logflare,edge-runtime
+      # Démarré en arrière-plan : il recouvre l'installation, le build et les navigateurs.
+      # Le code de sortie est relu à l'étape « Wait for Supabase ».
+      # Services que ni l'app ni les tests n'utilisent sont exclus ; realtime, storage et mailpit restent.
+      - name: Start Supabase local (background)
+        run: |
+          nohup sh -c 'supabase start -x studio,postgres-meta,imgproxy,vector,logflare,edge-runtime; echo $? > "$RUNNER_TEMP/supabase.rc"' > "$RUNNER_TEMP/supabase.log" 2>&1 &
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Build Next.js app
         run: npm run build
@@ -70,6 +73,13 @@ jobs:
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
+
+      - name: Wait for Supabase
+        timeout-minutes: 8
+        run: |
+          while [ ! -f "$RUNNER_TEMP/supabase.rc" ]; do sleep 2; done
+          cat "$RUNNER_TEMP/supabase.log"
+          exit "$(cat "$RUNNER_TEMP/supabase.rc")"
 
       - name: Run Playwright tests
         run: npm run test:e2e
