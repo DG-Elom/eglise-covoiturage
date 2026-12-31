@@ -40,7 +40,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Setup Supabase CLI
         # Version épinglée = version locale vérifiée (`supabase --version` → 2.95.4).
@@ -58,7 +57,16 @@ jobs:
         run: |
           nohup sh -c 'supabase start -x studio,postgres-meta,imgproxy,vector,logflare,edge-runtime; echo $? > "$RUNNER_TEMP/supabase.rc"' > "$RUNNER_TEMP/supabase.log" 2>&1 &
 
+      # node_modules repris tel quel tant que package-lock.json ne change pas.
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-e2e-ubuntu-24.04-node22-${{ hashFiles('package-lock.json') }}
+
       - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Build Next.js app
