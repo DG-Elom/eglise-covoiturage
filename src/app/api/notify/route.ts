@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatProgramme } from "@/lib/dates";
 import { sendEmail } from "@/lib/email/send";
@@ -170,7 +170,7 @@ export async function POST(req: NextRequest) {
 
   const result = await sendEmail(adminData.email, tpl.subject, tpl.html);
 
-  // Push notification (fire-and-forget — n'échoue pas la requête)
+  // Push après la réponse (after : l'envoi va au bout même si la fonction a répondu)
   const pushTitle =
     body.kind === "reservation_created"
       ? "Nouvelle réservation"
@@ -195,27 +195,31 @@ export async function POST(req: NextRequest) {
         ? "decision" as const
         : "trajet_cancelled" as const;
 
-  void sendPushTo(recipientId, pushKind, {
-    title: pushTitle,
-    body: pushBody,
-    url: `${appUrl}/dashboard`,
-  }).catch((err) => {
-    console.warn("[notify] push failed", err);
-  });
+  after(() =>
+    sendPushTo(recipientId, pushKind, {
+      title: pushTitle,
+      body: pushBody,
+      url: `${appUrl}/dashboard`,
+    }).catch((err) => {
+      console.warn("[notify] push failed", err);
+    }),
+  );
 
   // SMS — uniquement pour les events critiques (MVP : demande acceptée).
   if (body.kind === "reservation_accepted") {
     const smsBody =
       `${data.conducteurPrenom} a accepté ta demande pour ${data.programmeLibelle} ` +
       `le ${data.date} à ${data.heure}. Détails : ${appUrl}/dashboard`;
-    void sendSmsTo({
-      userId: recipientId,
-      kind: "decision",
-      body: smsBody,
-      dedupKey: `decision:${body.reservationId}`,
-    }).catch((err) => {
-      console.warn("[notify] sms failed", err);
-    });
+    after(() =>
+      sendSmsTo({
+        userId: recipientId,
+        kind: "decision",
+        body: smsBody,
+        dedupKey: `decision:${body.reservationId}`,
+      }).catch((err) => {
+        console.warn("[notify] sms failed", err);
+      }),
+    );
   }
 
   return NextResponse.json(result);

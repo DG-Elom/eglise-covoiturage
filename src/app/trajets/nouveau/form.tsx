@@ -139,7 +139,7 @@ export function NouveauTrajetForm({
     if (estPlage(c)) return new Set();
     return new Set(occurrencesPour(c, 4).map(toDateString));
   });
-  const [publie, setPublie] = useState<{ nbDates: number } | null>(null);
+  const [publie, setPublie] = useState<{ nbDates: number; trajetId: string } | null>(null);
   // Les confettis ne valent que pour le tout premier trajet, pas pour un
   // second publié dans la même visite.
   const [dejaPublie, setDejaPublie] = useState(false);
@@ -293,7 +293,7 @@ export function NouveauTrajetForm({
       toast.error(instErr.message);
       return;
     }
-    setPublie({ nbDates: datesSelected.size });
+    setPublie({ nbDates: datesSelected.size, trajetId: trajet.id });
     window.scrollTo({ top: 0 });
   }
 
@@ -424,6 +424,7 @@ export function NouveauTrajetForm({
     return (
       <PublicationConfirmee
         nbDates={publie.nbDates}
+        trajetId={publie.trajetId}
         premierTrajet={premierTrajet && !dejaPublie}
         onAutreTrajet={autreTrajet}
       />

@@ -30,6 +30,14 @@ const API_ERROR_MAP: Record<string, string> = {
   already_requested: "Tu as déjà une demande pour ce trajet.",
   own_trip: "C'est ton trajet : tu ne peux pas y réserver de place.",
   rate_limited: "Trop de demandes. Patiente un peu avant de réessayer.",
+  date_passee: "Cette date est déjà passée.",
+  deja_une_place: "Tu as déjà une place réservée pour ce trajet.",
+  demande_indisponible: "Cette personne a déjà trouvé une place, ou a annulé sa demande.",
+  deja_place: "Cette personne a déjà une place pour ce trajet.",
+  deja_propose: "Cette personne est déjà proposée à ce conducteur.",
+  trajet_annule: "Ce trajet a été annulé.",
+  trajet_incompatible: "Ce trajet ne correspond pas à la demande (date, programme ou sens).",
+  relance_recente: "Les conducteurs ont déjà été prévenus il y a moins d'une heure.",
 };
 
 // Patterns sur le message brut (Postgres, Supabase, fetch)

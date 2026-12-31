@@ -1,6 +1,10 @@
 import { haversineKm, type LatLng } from "@/lib/distance";
+import { lirePoint } from "@/lib/geo-point";
 
 export type GeoPoint = LatLng;
+
+/** Position d'une colonne PostGIS (voir lib/geo-point). */
+export const extractCoords = lirePoint;
 
 export type DemandeSens = "aller" | "retour";
 export type TrajetSens = "aller" | "retour" | "aller_retour";
@@ -37,20 +41,6 @@ export type TrajetRaw = {
   position: GeoPoint | null;
   conducteur: MiniProfil | null;
 };
-
-/**
- * Extrait {lat,lng} d'une colonne PostGIS geography telle que sérialisée par
- * PostgREST : GeoJSON `{ type: "Point", coordinates: [lng, lat] }`.
- */
-export function extractCoords(raw: unknown): GeoPoint | null {
-  if (!raw || typeof raw !== "object") return null;
-  const obj = raw as Record<string, unknown>;
-  if (obj.type === "Point" && Array.isArray(obj.coordinates)) {
-    const [lng, lat] = obj.coordinates as number[];
-    if (typeof lat === "number" && typeof lng === "number") return { lat, lng };
-  }
-  return null;
-}
 
 /**
  * Un conducteur peut emmener un passager si le sens du trajet couvre celui de

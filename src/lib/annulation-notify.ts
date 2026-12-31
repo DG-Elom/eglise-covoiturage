@@ -112,11 +112,18 @@ export async function notifierAutrePartie(
 
   const groupes = regrouperParDestinataire(evenement, resas);
   const personnes = [...new Set(groupes.flatMap((g) => [g.destinataireId, g.auteurId]))];
+  // La vue profiles_public exige une session : elle est vide avec la clé service.
+  // On lit profiles et on garde la même discrétion (prénom + initiale).
   const { data: profils } = await admin
-    .from("profiles_public")
+    .from("profiles")
     .select("id, prenom, nom")
     .in("id", personnes);
-  const profil = new Map((profils ?? []).map((p) => [p.id, p]));
+  const profil = new Map(
+    (profils ?? []).map((p) => [
+      p.id,
+      { prenom: p.prenom, nom: p.nom ? `${p.nom.trim().charAt(0).toUpperCase()}.` : "" },
+    ]),
+  );
 
   let envoyes = 0;
   let ignores = 0;

@@ -228,3 +228,55 @@ ${btn(`${d.appUrl}/dashboard`, "Voir ma réservation")}`,
   );
   return { subject, html };
 }
+
+type DemandesPassagersEmailData = {
+  conducteurPrenom: string;
+  demandes: Array<{
+    passager: string;
+    programme: string;
+    date: string;
+    heure: string;
+    sens: "aller" | "retour";
+    pickupAdresse: string;
+    distance: string | null;
+    placeLibre: boolean;
+  }>;
+  appUrl: string;
+};
+
+/** Alerte aux conducteurs : une ou plusieurs demandes sans conducteur (v55). */
+export function emailDemandesPassagers(d: DemandesPassagersEmailData) {
+  const nb = d.demandes.length;
+  const avecPlace = d.demandes.some((x) => x.placeLibre);
+  const subject =
+    nb === 1
+      ? `${d.demandes[0].passager} cherche une place le ${d.demandes[0].date}`
+      : `${nb} personnes cherchent une place`;
+  const cartes = d.demandes
+    .map((x) => {
+      const rows: Array<[string, string]> = [
+        ["Qui", escapeHtml(x.passager)],
+        ["Programme", escapeHtml(x.programme)],
+        ["Date", `${x.date} · ${x.heure}`],
+        ["Sens", SENS_LABEL[x.sens]],
+        ["Départ", escapeHtml(x.pickupAdresse)],
+      ];
+      if (x.distance) rows.push(["Distance", `${x.distance} de ton départ`]);
+      if (nb > 1) rows.push(["Ta voiture", x.placeLibre ? "Tu as de la place" : "Pas encore de trajet"]);
+      return infoBox(rows);
+    })
+    .join("");
+  const html = shell(
+    nb === 1 ? "Quelqu'un cherche une place" : "Des fidèles cherchent une place",
+    `<p>Bonjour ${escapeHtml(d.conducteurPrenom)},</p>
+<p>${
+      avecPlace
+        ? "Il te reste de la place ce jour-là. Tu peux choisir qui tu emmènes en un clic, la personne est prévenue aussitôt."
+        : "Personne n'a encore de place ce jour-là. Si tu viens en voiture, tu peux proposer un trajet."
+    }</p>
+${cartes}
+${btn(`${d.appUrl}/dashboard#demandes`, avecPlace ? "Choisir qui j'emmène" : "Voir les demandes")}
+<p style="color:#64748b;font-size:12px;">Tu peux couper ces alertes dans ton profil, réglage « Nouvelle demande de place ».</p>`,
+  );
+  return { subject, html };
+}

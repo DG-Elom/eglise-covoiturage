@@ -53,6 +53,7 @@ export function RechercheForm({
   recentAddresses,
   initialCulteId,
   initialDate,
+  initialSens,
 }: {
   passagerId: string;
   cultes: Culte[];
@@ -61,6 +62,7 @@ export function RechercheForm({
   /** Présélection depuis l'accueil (« Trouver une place » sur un culte). */
   initialCulteId?: string;
   initialDate?: string;
+  initialSens?: Sens;
 }) {
   const userId = passagerId;
   const router = useRouter();
@@ -77,7 +79,7 @@ export function RechercheForm({
       ? initialCulteId
       : (cultes[0]?.id ?? ""),
   );
-  const [sens, setSens] = useState<Sens>("aller");
+  const [sens, setSens] = useState<Sens>(initialSens ?? "aller");
   const [date, setDate] = useState<string>(initialDate ?? "");
   const [results, setResults] = useState<TrajetCompatible[] | null>(null);
   const [fullDialog, setFullDialog] = useState<{
@@ -475,10 +477,15 @@ export function PublierDemande({
         setPublishing(false);
         return;
       }
+      const { dejaPubliee } = (await res.json().catch(() => ({}))) as { dejaPubliee?: boolean };
       setPublished(true);
       onPublished?.();
       tap(30);
-      toast.success("C'est noté ! Les conducteurs sont prévenus.");
+      toast.success(
+        dejaPubliee
+          ? "Ta demande est à jour. Les conducteurs la voient déjà."
+          : "C'est noté ! Les conducteurs sont prévenus.",
+      );
       setTimeout(() => router.push("/dashboard"), 1500);
     } catch {
       toast.error("Pas de connexion. Vérifie ton réseau et réessaie.");

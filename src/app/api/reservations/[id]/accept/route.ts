@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { sendPushTo } from "@/lib/push";
@@ -122,39 +122,22 @@ export async function POST(
           ),
         ];
 
-        void Promise.all(
-          conducteurIds.map((cId) =>
-            sendPushTo(cId, "decision", {
-              title: "Demande annulée automatiquement",
-              body: "Un passager a été accepté par un autre conducteur pour ce trajet.",
-              url: `${appUrl}/dashboard`,
-            }).catch((e) =>
-              console.warn("[accept] push cross-cancel failed", e),
+        after(() =>
+          Promise.all(
+            conducteurIds.map((cId) =>
+              sendPushTo(cId, "decision", {
+                title: "Demande annulée automatiquement",
+                body: "Un passager a été accepté par un autre conducteur pour ce trajet.",
+                url: `${appUrl}/dashboard`,
+              }).catch((e) =>
+                console.warn("[accept] push cross-cancel failed", e),
+              ),
             ),
           ),
         );
       }
     }
-
-    // --- Auto-match demandes_passager : marquer les demandes actives correspondantes
-    const { data: matchedDemandes } = await admin
-      .from("demandes_passager")
-      .update({
-        statut: "matched",
-        updated_at: acceptedAt,
-      } as never)
-      .eq("passager_id", resa.passager_id)
-      .eq("culte_id", inst.trajets.culte_id)
-      .eq("date", inst.date)
-      .eq("sens", resa.sens)
-      .eq("statut", "active")
-      .select("id");
-
-    if (matchedDemandes && matchedDemandes.length > 0) {
-      console.log(
-        `[accept] auto-matched ${matchedDemandes.length} demande(s) for passager ${resa.passager_id}`,
-      );
-    }
+    // Les demandes publiées par ce passager passent « matched » par le trigger v55.
   }
 
   // --- Cherche les résa auto-refusées par le trigger sur la même instance
@@ -169,16 +152,18 @@ export async function POST(
     .gte("traitee_le", since)
     .neq("id", id);
 
-  // Push fire-and-forget aux passagers auto-refusés
+  // Push aux passagers auto-refusés, après la réponse
   if (autoRefused && autoRefused.length > 0) {
-    void Promise.all(
-      autoRefused.map((r) =>
-        sendPushTo(r.passager_id, "decision", {
-          title: "Trajet désormais complet",
-          body: "Le conducteur a accepté un autre passager. Cherche une alternative.",
-          url: `${appUrl}/trajets/recherche`,
-        }).catch((e) =>
-          console.warn("[accept] push auto-refused failed", e),
+    after(() =>
+      Promise.all(
+        autoRefused.map((r) =>
+          sendPushTo(r.passager_id, "decision", {
+            title: "Trajet désormais complet",
+            body: "Le conducteur a accepté un autre passager. Cherche une alternative.",
+            url: `${appUrl}/trajets/recherche`,
+          }).catch((e) =>
+            console.warn("[accept] push auto-refused failed", e),
+          ),
         ),
       ),
     );
