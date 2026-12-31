@@ -54,8 +54,9 @@ jobs:
           version: 2.95.4
 
       # Sur un runner neuf, `supabase start` applique déjà les migrations et le seed.
+      # Services que ni l'app ni les tests n'utilisent. realtime, storage et mailpit restent.
       - name: Start Supabase local
-        run: supabase start
+        run: supabase start -x studio,postgres-meta,imgproxy,vector,logflare,edge-runtime
 
       - name: Build Next.js app
         run: npm run build
