@@ -2,7 +2,7 @@
 #
 # Pipeline :
 #   1. Lance Supabase local (Docker-in-Docker via supabase-actions/setup-cli)
-#   2. Applique migrations + seed (`supabase db reset`)
+#   2. `supabase start` applique migrations + seed sur la base neuve
 #   3. Build l'app Next.js en pointant sur le local
 #   4. Lance les tests Playwright contre localhost:3201
 #
@@ -40,10 +40,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Setup Supabase CLI
         # Version épinglée = version locale vérifiée (`supabase --version` → 2.95.4).
@@ -53,11 +49,25 @@ jobs:
         with:
           version: 2.95.4
 
-      - name: Start Supabase local
-        run: supabase start
+      # Sur un runner neuf, `supabase start` applique déjà les migrations et le seed.
+      # Démarré en arrière-plan : il recouvre l'installation, le build et les navigateurs.
+      # Le code de sortie est relu à l'étape « Wait for Supabase ».
+      # Services que ni l'app ni les tests n'utilisent sont exclus ; realtime, storage et mailpit restent.
+      - name: Start Supabase local (background)
+        run: |
+          nohup sh -c 'supabase start -x studio,postgres-meta,imgproxy,vector,logflare,edge-runtime; echo $? > "$RUNNER_TEMP/supabase.rc"' > "$RUNNER_TEMP/supabase.log" 2>&1 &
 
-      - name: Apply migrations + seed
-        run: supabase db reset
+      # node_modules repris tel quel tant que package-lock.json ne change pas.
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-e2e-ubuntu-24.04-node22-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
 
       - name: Build Next.js app
         run: npm run build
@@ -71,6 +81,13 @@ jobs:
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
+
+      - name: Wait for Supabase
+        timeout-minutes: 8
+        run: |
+          while [ ! -f "$RUNNER_TEMP/supabase.rc" ]; do sleep 2; done
+          cat "$RUNNER_TEMP/supabase.log"
+          exit "$(cat "$RUNNER_TEMP/supabase.rc")"
 
       - name: Run Playwright tests
         run: npm run test:e2e
